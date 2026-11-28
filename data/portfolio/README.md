@@ -89,8 +89,10 @@ uv run --group corpus python scripts/generate_corpus.py generate \
 ```
 
 `inspect` reports bytes locally. Generation uses the Responses API to count
-the actual prompt, and caps each request at 272,000 input and 8,000 billed
-output tokens. Narrow overly large selections around the relevant subsystems.
+every selected prompt before sending any inference request. Count failures
+identify the affected unit and include the available provider diagnostics.
+Each request is capped at 272,000 input and 8,000 billed output tokens.
+Narrow overly large selections around the relevant subsystems.
 The local `.corpus-work/budget.sqlite` ledger shares a USD 10 limit across runs
 from this checkout, with USD 2 available to the pilot within that limit. Keep
 the ledger throughout Slice 2. The command reserves the estimated maximum at

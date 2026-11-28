@@ -28,16 +28,33 @@ class _FakeGenerator:
     Attributes:
         bad_reference:
             Whether to cite a file outside the input selection.
+        fail_count:
+            One-based count request to fail, if any.
+        counted_payloads:
+            Source payloads received for counting in request order.
         payloads:
-            Source payloads received in request order.
+            Source payloads received for generation in request order.
     """
 
-    def __init__(self, *, bad_reference: bool = False) -> None:
-        """Configure whether the draft cites an invalid path."""
+    def __init__(
+        self, *, bad_reference: bool = False, fail_count: int | None = None
+    ) -> None:
+        """Configure a count or draft failure."""
         self.bad_reference = bad_reference
+        self.fail_count = fail_count
+        self.counted_payloads: list[str] = []
         self.payloads: list[str] = []
 
-    def generate(self, instructions: str, source_payload: str) -> GenerationResponse:
+    def count_input_tokens(self, instructions: str, source_payload: str) -> int:
+        """Record the count request and return synthetic usage unless it fails."""
+        self.counted_payloads.append(source_payload)
+        if len(self.counted_payloads) == self.fail_count:
+            raise ValueError("synthetic count failure")
+        return 10
+
+    def generate(
+        self, instructions: str, source_payload: str, *, input_tokens: int
+    ) -> GenerationResponse:
         """Return synthetic usage and a draft referencing the first selected path."""
         self.payloads.append(source_payload)
         path = next(iter(json.loads(source_payload)["files"]))
@@ -50,7 +67,7 @@ class _FakeGenerator:
                 }
             ),
             model="fake",
-            input_tokens=10,
+            input_tokens=input_tokens,
             output_tokens=5,
         )
 
@@ -168,6 +185,11 @@ async def test_generation_and_promotion_preserve_prior_release(
         promote_candidate(candidate, evaluation, releases, corpus.version)
 
     assert "Uncommitted edit" not in generator.payloads[0]
+    assert generator.counted_payloads == generator.payloads
+    assert [json.loads(payload)["format"] for payload in generator.payloads] == [
+        "JSON",
+        "JSON",
+    ]
     assert len(corpus.documents) == 2
     assert repeated == released == releases / corpus.version
     assert load_corpus(released / "corpus") == corpus
@@ -186,4 +208,22 @@ async def test_generation_rejects_output_with_unselected_evidence(
     with pytest.raises(ValueError, match="file outside the summary selection"):
         await _workflow(tmp_path, seed_units, generator).execute()
 
+    assert not (tmp_path / "candidates").exists()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_late_count_failure_prevents_all_generation(
+    tmp_path: Path, seed_units: tuple[SummaryUnit, ...]
+) -> None:
+    """Name the failed unit and keep all inference unsent when preflight fails."""
+    generator = _FakeGenerator(fail_count=2)
+
+    with pytest.raises(
+        ValueError, match=f"{seed_units[1].source_id}: synthetic count failure"
+    ):
+        await _workflow(tmp_path, seed_units, generator).execute()
+
+    assert len(generator.counted_payloads) == 2
+    assert generator.payloads == []
     assert not (tmp_path / "candidates").exists()

@@ -1,9 +1,10 @@
 """OpenAI Responses adapter for budgeted offline summary generation."""
 
 from decimal import Decimal
+from re import fullmatch
 from typing import Final, Literal
 
-from openai import APIError, OpenAI, omit
+from openai import APIError, APIStatusError, OpenAI, omit
 
 from portfolio_rag.application.services import GenerationResponse
 from portfolio_rag.infrastructure.db import DbCorpusBudget
@@ -39,6 +40,18 @@ def _cost_usd(model: CorpusModel, input_tokens: int, output_tokens: int) -> Deci
     ) / _TOKENS_PER_MILLION
 
 
+def _count_failure(error: APIError) -> str:
+    """Report SDK error details using only bounded diagnostic identifiers."""
+    details = [type(error).__name__]
+    if isinstance(error, APIStatusError):
+        details.append(f"HTTP {error.status_code}")
+        for label, value in (("code", error.code), ("request_id", error.request_id)):
+            if isinstance(value, str) and fullmatch(r"[A-Za-z0-9_.-]{1,128}", value):
+                details.append(f"{label}={value}")
+
+    return f"OpenAI could not count the request input ({', '.join(details)})"
+
+
 class OpenAICorpusGenerator:
     """Generate one summary without implicit retries or paid tool calls."""
 
@@ -62,8 +75,8 @@ class OpenAICorpusGenerator:
         self._budget: DbCorpusBudget = budget
         self._pilot: bool = pilot
 
-    def generate(self, instructions: str, source_payload: str) -> GenerationResponse:
-        """Count, reserve, send, and reconcile one bounded inference request.
+    def count_input_tokens(self, instructions: str, source_payload: str) -> int:
+        """Get the provider's input count and enforce the local limit.
 
         Args:
             instructions:
@@ -72,11 +85,11 @@ class OpenAICorpusGenerator:
                 Serialized selection of approved source text.
 
         Returns:
-            The completion with provider-reported identity and token usage.
+            Provider-reported input token count.
 
         Raises:
             ValueError:
-                Counting, budget validation, or generation failed.
+                Counting failed or the input exceeds the local limit.
         """
         try:
             token_count = self._client.responses.input_tokens.count(
@@ -87,16 +100,38 @@ class OpenAICorpusGenerator:
                 truncation="disabled",
                 text={"format": {"type": "json_object"}},
             ).input_tokens
-        except APIError:
-            raise ValueError("OpenAI could not count the request input") from None
+        except APIError as error:
+            raise ValueError(_count_failure(error)) from None
 
         if token_count > MAX_INPUT_TOKENS:
             raise ValueError(
                 "input exceeds 272,000 tokens. Narrow the source selection"
             )
 
+        return token_count
+
+    def generate(
+        self, instructions: str, source_payload: str, *, input_tokens: int
+    ) -> GenerationResponse:
+        """Reserve, send, and reconcile one previously counted inference request.
+
+        Args:
+            instructions:
+                Summary instructions used during counting.
+            source_payload:
+                Serialized source text used during counting.
+            input_tokens:
+                Provider count for this exact input.
+
+        Returns:
+            The completion with provider-reported identity and token usage.
+
+        Raises:
+            ValueError:
+                Budget validation or generation failed.
+        """
         attempt = self._budget.reserve(
-            _cost_usd(self._model, token_count, MAX_OUTPUT_TOKENS),
+            _cost_usd(self._model, input_tokens, MAX_OUTPUT_TOKENS),
             pilot=self._pilot,
         )
         try:

@@ -72,14 +72,20 @@ def test_successful_usage_replaces_worst_case_reservation(
     budget.reserve(Decimal("1.90"), pilot=True)
     with _mock_client(requests, 200) as client:
         generator = OpenAICorpusGenerator(client, model, budget, pilot=True)
-        response = generator.generate("JSON format", "pinned files")
-        generator.generate("JSON format", "pinned files")
+        input_tokens = generator.count_input_tokens("JSON format", "pinned files")
+        response = generator.generate(
+            "JSON format", "pinned files", input_tokens=input_tokens
+        )
+        generator.generate("JSON format", "pinned files", input_tokens=input_tokens)
     budget.reserve(Decimal("0.10") - 2 * expected_cost, pilot=True)
     with pytest.raises(ValueError, match="would be exceeded"):
         budget.reserve(Decimal("0.000000001"), pilot=True)
 
     count, create = requests[:2]
     assert count[0].endswith("input_tokens")
+    assert count[1]["truncation"] == create[1]["truncation"] == "disabled"
+    assert count[1]["input"] == create[1]["input"]
+    assert count[1]["instructions"] == create[1]["instructions"]
     assert create[1]["max_output_tokens"] == MAX_OUTPUT_TOKENS
     assert create[1]["reasoning"] == {"effort": reasoning}
     assert create[1]["store"] is False
@@ -97,15 +103,51 @@ def test_failed_request_keeps_reservation_and_prevents_a_second_inference(
     budget.reserve(Decimal("1.90"), pilot=True)
     with _mock_client(requests, 500) as client:
         generator = OpenAICorpusGenerator(client, SOL_MODEL, budget, pilot=True)
+        input_tokens = generator.count_input_tokens("JSON format", "pinned files")
         with pytest.raises(ValueError, match="reservation was kept"):
-            generator.generate("JSON format", "pinned files")
+            generator.generate("JSON format", "pinned files", input_tokens=input_tokens)
         next_run = OpenAICorpusGenerator(
             client, SOL_MODEL, DbCorpusBudget(ledger), pilot=True
         )
         with pytest.raises(ValueError, match="would be exceeded"):
-            next_run.generate("JSON format", "pinned files")
+            next_run.generate("JSON format", "pinned files", input_tokens=input_tokens)
 
     assert sum(path.endswith("/responses") for path, _ in requests) == 1
+
+
+def test_count_failure_reports_only_safe_provider_details(tmp_path: Path) -> None:
+    """Expose the counting status and identifiers without leaking the response body."""
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        """Return a synthetic rate limit with sensitive text in the body."""
+        return httpx.Response(
+            429,
+            headers={"x-request-id": "req_count"},
+            json={
+                "error": {
+                    "message": "sensitive response text",
+                    "code": "rate_limit_exceeded",
+                }
+            },
+        )
+
+    ledger = tmp_path / "spend.sqlite"
+    with OpenAI(
+        api_key="test-key",
+        http_client=httpx.Client(transport=httpx.MockTransport(respond)),
+    ) as client:
+        generator = OpenAICorpusGenerator(
+            client, SOL_MODEL, DbCorpusBudget(ledger), pilot=False
+        )
+        with pytest.raises(ValueError) as failure:
+            generator.count_input_tokens("JSON format", "pinned files")
+
+    assert str(failure.value) == (
+        "OpenAI could not count the request input "
+        "(RateLimitError, HTTP 429, code=rate_limit_exceeded, request_id=req_count)"
+    )
+    assert failure.value.__suppress_context__
+    assert not ledger.exists()
 
 
 def test_total_allowance_includes_pilot_spend(tmp_path: Path) -> None:
