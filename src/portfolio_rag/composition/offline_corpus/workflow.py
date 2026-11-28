@@ -7,7 +7,10 @@ from pydantic import Field
 from workflows import Workflow, step
 from workflows.events import Event, StartEvent, StopEvent
 
-from portfolio_rag.application.services import GenerateCorpusSummaryService
+from portfolio_rag.application.services import (
+    CorpusSummaryRequest,
+    GenerateCorpusSummaryService,
+)
 from portfolio_rag.infrastructure.corpus.generation import (
     RunSettings,
     SummaryUnit,
@@ -77,10 +80,17 @@ class CorpusGenerationWorkflow(Workflow):
     @step
     def generate(self, event: _SnapshotSelected) -> StopEvent:
         """Generate all units in order and stage the complete candidate."""
-        results = tuple(
-            (unit, self._service.execute(unit.title, unit.focus, sources))
+        requests = tuple(
+            CorpusSummaryRequest(
+                source_id=unit.source_id,
+                title=unit.title,
+                focus=unit.focus,
+                sources=sources,
+            )
             for unit, sources in event.snapshots
         )
+        summaries = self._service.execute(requests)
+        results = tuple(zip(self._units, summaries, strict=True))
         return StopEvent(
             result=stage_candidate(self._candidates, self._settings, results)
         )

@@ -7,6 +7,7 @@ from portfolio_rag.application.services.answer_message import (
 from portfolio_rag.application.services.generate_corpus_summary import (
     PROMPT_REVISION,
     CorpusSummaryGenerator,
+    CorpusSummaryRequest,
     GenerateCorpusSummaryService,
     GenerationResponse,
 )
@@ -17,6 +18,7 @@ __all__ = [
     "AnswerMessageResult",
     "AnswerMessageService",
     "CorpusSummaryGenerator",
+    "CorpusSummaryRequest",
     "GenerateCorpusSummaryService",
     "GenerationResponse",
     "ResolveIdentityService",
