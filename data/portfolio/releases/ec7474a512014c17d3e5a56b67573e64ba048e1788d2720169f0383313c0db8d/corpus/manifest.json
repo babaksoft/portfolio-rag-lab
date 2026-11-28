@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "source_id": "portfolio-rag-lab-overview",
+      "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/14a1c694aed4a0c7c702203ec316b5e3693d9c42",
+      "content_sha256": "f04296c01978c679b35e4462c010b54ec71c704a5a58ee03a8274512c6c2832b"
+    },
+    {
+      "source_id": "support-desk-overview",
+      "origin_url": "https://github.com/babaksoft/support-desk/tree/89f23f7c01ac8f274092481d6f0357e8fd13d2d2",
+      "content_sha256": "b0eaafd91b1b05265125930af80d16425515e63590aa0bea445ff9f3da11e59c"
+    },
+    {
+      "source_id": "chat-buddy-chat",
+      "origin_url": "https://github.com/babaksoft/chat-buddy/tree/b2c9e91ab8563c28b79e9c4b786ed8b2a58bafe6/src/chat_buddy/chat",
+      "content_sha256": "effdbd1dbcc8539fe38192b9ed4ff0eae0cd2c2b6d974f16465e8b65022867f7"
+    },
+    {
+      "source_id": "chat-buddy-characters",
+      "origin_url": "https://github.com/babaksoft/chat-buddy/tree/b2c9e91ab8563c28b79e9c4b786ed8b2a58bafe6/src/chat_buddy/characters",
+      "content_sha256": "de2d4f4ac31c26d02371a87bc128a6fed2c74ae0134e6dae2bbc94362caf8642"
+    }
+  ]
+}
