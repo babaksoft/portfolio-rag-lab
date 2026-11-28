@@ -27,6 +27,11 @@
   an approved release, and budget behavior across retries.
 - The command loads its OpenAI key from the checkout's ignored `.env` or the
   process environment. Credential loading was verified with synthetic values.
-  The paid Characters comparison, four-unit generation, and review of the
-  showcase artifact and its pinned cases remain pending. See the
-  [corpus run instructions](../../../data/portfolio/README.md#generate-and-review-the-showcase-corpus).
+- Compared Mini and Sol on the same pinned Characters files, then generated all
+  four showcase units with `gpt-6.2-sol` at medium reasoning and reviewed them
+  against their pinned sources.
+- Promoted the [showcase release](../../../data/portfolio/releases/ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d)
+  with its run record and 14 validated evaluation cases. Twelve answerable cases
+  cover all four units, and two cases test abstention when the evidence does not
+  establish a Boardlight refund window or a standalone Characters launch date.
+  The release's `corpus/` directory is the input to Slice 3 ingestion.
