@@ -12,6 +12,7 @@ def run() -> None:
     st.set_page_config(page_title="Portfolio Retrieval Lab", page_icon="🔎")
     st.title("Portfolio Retrieval Lab")
     st.caption("Phase 0 walking skeleton — responses are placeholders, not facts.")
+
     identity_assertion = st.context.headers.get("X-Amzn-Oidc-Data")
     access_token = st.context.headers.get("X-Amzn-Oidc-AccessToken")
     if identity_assertion is not None:

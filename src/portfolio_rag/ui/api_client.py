@@ -159,7 +159,7 @@ class PortfolioApiClient:
                 )
                 raise ApiClientError(
                     "authentication_required",
-                    "We could not verify your session. Sign out, then sign in again. "
+                    "We could not verify your session. Please sign out, then sign in again. "
                     "If the problem continues, contact the application owner.",
                 ) from error
             if error.response.status_code == 403:

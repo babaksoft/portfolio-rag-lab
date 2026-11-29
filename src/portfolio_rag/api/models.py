@@ -23,7 +23,7 @@ class MessageRequest(BaseModel):
 
     @field_validator("message")
     @classmethod
-    def message_must_contain_text(cls, value: str) -> str:
+    def validate_message(cls, value: str) -> str:
         """Reject messages containing only whitespace.
 
         Args:
