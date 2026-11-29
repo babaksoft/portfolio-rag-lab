@@ -28,12 +28,32 @@ _REASONING: dict[CorpusModel, Literal["low", "medium"]] = {
 
 
 def reasoning_effort(model: CorpusModel) -> Literal["low", "medium"]:
-    """Return the reasoning setting recorded for this model's runs."""
+    """Return the reasoning setting recorded for this model's runs.
+
+    Args:
+        model:
+            Supported model identifier selected for the run.
+
+    Returns:
+        The configured reasoning effort for that model.
+    """
     return _REASONING[model]
 
 
 def _cost_usd(model: CorpusModel, input_tokens: int, output_tokens: int) -> Decimal:
-    """Calculate the USD charge at the model's uncached token rates."""
+    """Calculate the USD charge at the model's uncached token rates.
+
+    Args:
+        model:
+            Model whose uncached prices apply.
+        input_tokens:
+            Number of input tokens to charge.
+        output_tokens:
+            Number of output tokens to charge, including reasoning.
+
+    Returns:
+        Estimated charge in US dollars.
+    """
     input_rate, output_rate = _RATES_USD_PER_MILLION[model]
     return (
         input_tokens * input_rate + output_tokens * output_rate
@@ -41,7 +61,15 @@ def _cost_usd(model: CorpusModel, input_tokens: int, output_tokens: int) -> Deci
 
 
 def _count_failure(error: APIError) -> str:
-    """Report SDK error details using only bounded diagnostic identifiers."""
+    """Report SDK error details using only bounded diagnostic identifiers.
+
+    Args:
+        error:
+            SDK failure from the input token count request.
+
+    Returns:
+        A summary with the error type and any allowed status or identifiers.
+    """
     details = [type(error).__name__]
     if isinstance(error, APIStatusError):
         details.append(f"HTTP {error.status_code}")

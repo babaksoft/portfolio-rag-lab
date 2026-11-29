@@ -59,6 +59,15 @@ class AlbCognitoIdentityVerifier:
     ) -> AuthenticatedPrincipal:
         """Verify both credentials, their shared subject, and group membership.
 
+        Args:
+            identity_assertion:
+                Signed ALB assertion containing the user's identity claims.
+            access_token:
+                Signed Cognito token containing the subject and group claims.
+
+        Returns:
+            Verified external subject and email when the email claim is verified.
+
         Raises:
             AuthenticationError:
                 If either credential fails cryptographic or semantic validation.
@@ -138,7 +147,16 @@ class AlbCognitoIdentityVerifier:
         return AuthenticatedPrincipal(external_subject=assertion_subject, email=email)
 
     def _validate_assertion_header(self, header: dict[str, object]) -> None:
-        """Reject assertions not signed for this exact application edge."""
+        """Reject assertions not signed for this exact application edge.
+
+        Args:
+            header:
+                Decoded ALB assertion header, inspected before signature verification.
+
+        Raises:
+            AuthenticationError:
+                The algorithm, signer, client, or expiration is invalid.
+        """
         if header.get("alg") != "ES256":
             raise AuthenticationError("Unexpected assertion algorithm.")
         if header.get("signer") != self._load_balancer_arn:
@@ -158,14 +176,35 @@ class AlbCognitoIdentityVerifier:
             raise AuthenticationError("The edge assertion has expired.")
 
     def _validate_access_claims(self, claims: dict[str, object]) -> None:
-        """Reject Cognito tokens issued for another use or client."""
+        """Reject Cognito tokens issued for another use or client.
+
+        Args:
+            claims:
+                Claims from the signature-verified Cognito token.
+
+        Raises:
+            AuthenticationError:
+                The token is not an access token for the configured client.
+        """
         if claims.get("token_use") != "access":
             raise AuthenticationError("An access token is required.")
         if claims.get("client_id") != self._client_id:
             raise AuthenticationError("Unexpected access-token client.")
 
     async def _get_alb_key(self, key_id: str) -> str:
-        """Return a cached ALB public key from the fixed regional endpoint."""
+        """Return a cached ALB public key from the fixed regional endpoint.
+
+        Args:
+            key_id:
+                Validated ALB signing key identifier.
+
+        Returns:
+            Public key text returned by the regional ALB key service.
+
+        Raises:
+            httpx.HTTPError:
+                Fetching the key fails or the service returns an error status.
+        """
         if key_id not in self._alb_keys:
             async with httpx.AsyncClient(
                 transport=self._transport, timeout=3.0
@@ -176,7 +215,23 @@ class AlbCognitoIdentityVerifier:
         return self._alb_keys[key_id]
 
     async def _get_cognito_key(self, key_id: str) -> PyJWK:
-        """Return a cached Cognito signing key from the pool's JWKS document."""
+        """Return a cached Cognito signing key from the pool's JWKS document.
+
+        Args:
+            key_id:
+                Cognito token key ID used to look up a key from the configured pool.
+
+        Returns:
+            Parsed JSON Web Key for the requested identifier.
+
+        Raises:
+            AuthenticationError:
+                The key ID is absent after refreshing the cache.
+            ValueError:
+                The key set is malformed or cannot be decoded.
+            httpx.HTTPError:
+                Fetching the key set fails or returns an error status.
+        """
         if key_id not in self._cognito_keys:
             async with httpx.AsyncClient(
                 transport=self._transport, timeout=3.0
@@ -200,7 +255,19 @@ class AlbCognitoIdentityVerifier:
 
     @staticmethod
     def _key_id(header: dict[str, object]) -> str:
-        """Return a nonempty, bounded signing-key identifier."""
+        """Return a nonempty, bounded signing-key identifier.
+
+        Args:
+            header:
+                Decoded credential header containing a key identifier.
+
+        Returns:
+            The key ID, with a length between 1 and 128 characters.
+
+        Raises:
+            AuthenticationError:
+                The identifier is missing, invalid, or too long.
+        """
         key_id = header.get("kid")
         if not isinstance(key_id, str) or not 1 <= len(key_id) <= 128:
             raise AuthenticationError("The signing-key identifier is invalid.")
@@ -208,7 +275,21 @@ class AlbCognitoIdentityVerifier:
 
     @staticmethod
     def _required_string(claims: dict[str, object], name: str) -> str:
-        """Return one required non-empty string claim."""
+        """Return one required non-empty string claim.
+
+        Args:
+            claims:
+                Decoded credential claims to inspect.
+            name:
+                Name of the required claim.
+
+        Returns:
+            The original nonempty string claim.
+
+        Raises:
+            AuthenticationError:
+                The claim is absent, empty, or not a string.
+        """
         value = claims.get(name)
         if not isinstance(value, str) or not value:
             raise AuthenticationError(f"The {name} claim is invalid.")

@@ -52,7 +52,11 @@ class Database:
         )
 
     async def is_ready(self) -> bool:
-        """Return whether PostgreSQL accepts a bounded probe query."""
+        """Return whether PostgreSQL accepts a bounded probe query.
+
+        Returns:
+            True if the probe finishes within the timeout and succeeds.
+        """
         try:
             async with asyncio.timeout(self._connection_timeout_seconds):
                 async with self._engine.connect() as connection:

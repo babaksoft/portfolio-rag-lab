@@ -157,7 +157,20 @@ def promote_candidate(
 
 
 def _validate_release(directory: Path, version: str) -> None:
-    """Verify that the review record, evaluation, and copied corpus identify the same bytes."""
+    """Verify that the review record, evaluation, and copied corpus identify the same bytes.
+
+    Args:
+        directory:
+            Release directory holding the corpus, evaluation, and run record.
+        version:
+            Approved SHA-256 corpus version.
+
+    Raises:
+        ValueError:
+            The artifacts are invalid or disagree on the version or source identities.
+        OSError:
+            A required file or directory cannot be read.
+    """
     corpus = load_corpus(directory / "corpus")
     record = _RunRecord.model_validate_json((directory / "run.json").read_bytes())
     if corpus.version != version or record.corpus_version != version:
@@ -174,7 +187,25 @@ def _validate_release(directory: Path, version: str) -> None:
 
 
 def _existing_release(staging: Path, destination: Path, version: str) -> Path:
-    """Allow re-promotion only when the existing release matches byte for byte."""
+    """Allow re-promotion only when the existing release matches byte for byte.
+
+    Args:
+        staging:
+            Directory containing the proposed release files.
+        destination:
+            Path to the already published release.
+        version:
+            Approved SHA-256 corpus version.
+
+    Returns:
+        The existing release path when its files match the staged copy.
+
+    Raises:
+        ValueError:
+            The release is invalid, uses symlinks, or differs from the staged copy.
+        OSError:
+            A required file or directory cannot be read.
+    """
     if destination.is_symlink():
         raise ValueError("the release path must be a real directory")
     _validate_release(destination, version)

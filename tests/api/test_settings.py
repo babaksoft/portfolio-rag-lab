@@ -1,3 +1,5 @@
+"""Test database URL selection and authentication settings validation."""
+
 import pytest
 from pydantic import SecretStr, ValidationError
 
@@ -6,6 +8,7 @@ from portfolio_rag.composition import resolve_database_url
 
 
 def test_database_url_override_takes_precedence() -> None:
+    """Verify that a complete database URL overrides component settings."""
     settings = ApiSettings(
         database_url=SecretStr("postgresql+asyncpg://override:secret@db/example"),
         database_host="ignored",
@@ -35,5 +38,6 @@ def test_database_components_are_safely_encoded() -> None:
 
 
 def test_production_authentication_requires_every_trust_anchor() -> None:
+    """Verify that ALB authentication rejects settings without a load balancer ARN."""
     with pytest.raises(ValidationError, match="alb_arn"):
         ApiSettings(authentication_mode="alb_cognito")

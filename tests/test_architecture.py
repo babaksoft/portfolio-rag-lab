@@ -1,3 +1,5 @@
+"""Enforce import boundaries between application layers."""
+
 import ast
 import sys
 from collections.abc import Iterator
@@ -73,6 +75,17 @@ ADAPTER_LAYERS = {"composition", "infrastructure"}
 
 
 def _import_targets(source: str, package: str) -> Iterator[tuple[int, str]]:
+    """Yield line numbers and fully resolved names for parsed imports.
+
+    Args:
+        source:
+            Python source text to parse.
+        package:
+            Package used to resolve relative imports.
+
+    Yields:
+        The line number and qualified target of each import or re-export.
+    """
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -86,6 +99,17 @@ def _import_targets(source: str, package: str) -> Iterator[tuple[int, str]]:
 
 
 def _import_allowed(layer: str, target: str) -> bool:
+    """Check an import target against the owning layer's dependency rules.
+
+    Args:
+        layer:
+            Name of the layer containing the import.
+        target:
+            Qualified import target to check.
+
+    Returns:
+        True if the target is permitted by the architecture rules.
+    """
     root = target.split(".", 1)[0]
     if root in sys.stdlib_module_names:
         return True
@@ -101,6 +125,15 @@ def _import_allowed(layer: str, target: str) -> bool:
 
 
 def _dependency_violations(source_dir: Path) -> list[str]:
+    """Collect missing dependency rules and forbidden imports in a package tree.
+
+    Args:
+        source_dir:
+            Package root whose modules are checked.
+
+    Returns:
+        Diagnostics with relative file paths and line numbers for forbidden imports.
+    """
     violations = []
     for path in sorted(source_dir.rglob("*.py")):
         relative_path = path.relative_to(source_dir)
@@ -119,6 +152,7 @@ def _dependency_violations(source_dir: Path) -> list[str]:
 
 
 def test_package_dependencies_follow_architecture() -> None:
+    """Verify that the source package has no forbidden cross-layer imports."""
     violations = _dependency_violations(SOURCE)
     assert violations == [], "\n".join(violations)
 
@@ -170,6 +204,18 @@ def test_package_dependencies_follow_architecture() -> None:
 def test_dependency_check_rejects_forbidden_imports_and_reexports(
     tmp_path: Path, path: str, source: str, target: str
 ) -> None:
+    """Verify diagnostics for forbidden imports and re-exports in synthetic modules.
+
+    Args:
+        tmp_path:
+            Temporary root for the synthetic package.
+        path:
+            Relative path of the module containing the violation.
+        source:
+            Python source written to that module.
+        target:
+            Forbidden qualified import expected in the diagnostic.
+    """
     module = tmp_path / path
     module.parent.mkdir(parents=True, exist_ok=True)
     module.write_text(source, encoding="utf-8")
@@ -183,6 +229,12 @@ def test_dependency_check_rejects_forbidden_imports_and_reexports(
 def test_dependency_check_accepts_application_values_and_runtime_logging(
     tmp_path: Path,
 ) -> None:
+    """Verify that infrastructure can import application results and logging helpers.
+
+    Args:
+        tmp_path:
+            Temporary root for the allowed infrastructure import example.
+    """
     infrastructure = tmp_path / "infrastructure"
     infrastructure.mkdir()
     (infrastructure / "adapter.py").write_text(

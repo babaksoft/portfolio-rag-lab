@@ -12,7 +12,16 @@ from portfolio_rag.composition.offline_corpus import load_corpus_openai_key
 def test_load_corpus_openai_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, environment_key: str | None
 ) -> None:
-    """Load the dotenv key without mutating the environment and honor overrides."""
+    """Load the dotenv key without mutating the environment and honor overrides.
+
+    Args:
+        tmp_path:
+            Directory for the synthetic dotenv file.
+        monkeypatch:
+            Fixture that isolates environment changes.
+        environment_key:
+            Optional process environment value that should override the file.
+    """
     env_file = tmp_path / ".env"
     env_file.write_text(
         "OPENAI_API_KEY=synthetic-dotenv-key\nUNRELATED_SETTING=ignored\n",
@@ -33,7 +42,14 @@ def test_load_corpus_openai_key(
 def test_missing_corpus_key_reports_only_configuration_name(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Report how to configure a missing key without exposing dotenv values."""
+    """Report how to configure a missing key without exposing dotenv values.
+
+    Args:
+        tmp_path:
+            Directory for a dotenv file with a synthetic unrelated secret.
+        monkeypatch:
+            Fixture used to remove the API key from the process environment.
+    """
     env_file = tmp_path / ".env"
     env_file.write_text("UNRELATED_SECRET=synthetic-other-secret\n", encoding="utf-8")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)

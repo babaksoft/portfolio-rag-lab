@@ -65,12 +65,24 @@ class CorpusGenerationWorkflow(Workflow):
         self._settings: RunSettings = settings
 
     async def execute(self) -> Path:
-        """Return the staged candidate path after a successful workflow run."""
+        """Return the staged candidate path after a successful workflow run.
+
+        Returns:
+            Path to the completed candidate directory.
+        """
         return cast(Path, await self.run())
 
     @step
     def select(self, event: StartEvent) -> _SnapshotSelected:
-        """Load all selected files before spending on any unit."""
+        """Load all selected files before spending on any unit.
+
+        Args:
+            event:
+                Workflow start signal, which carries no source selection.
+
+        Returns:
+            The selected units and their pinned file contents.
+        """
         return _SnapshotSelected(
             snapshots=tuple(
                 (unit, read_snapshot(self._repositories, unit)) for unit in self._units
@@ -79,7 +91,15 @@ class CorpusGenerationWorkflow(Workflow):
 
     @step
     def generate(self, event: _SnapshotSelected) -> StopEvent:
-        """Generate all units in order and stage the complete candidate."""
+        """Generate all units in order and stage the complete candidate.
+
+        Args:
+            event:
+                Selected units and their file contents from the preceding step.
+
+        Returns:
+            A workflow stop event carrying the staged candidate path.
+        """
         requests = tuple(
             CorpusSummaryRequest(
                 source_id=unit.source_id,

@@ -160,7 +160,15 @@ class ApiSettings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_authentication_configuration(self) -> Self:
-        """Require every trust anchor when production authentication is enabled."""
+        """Require every trust anchor when production authentication is enabled.
+
+        Returns:
+            The validated settings instance.
+
+        Raises:
+            ValueError:
+                ALB authentication is enabled and a required setting is missing.
+        """
         if self.authentication_mode == "alb_cognito" and any(
             value is None
             for value in (

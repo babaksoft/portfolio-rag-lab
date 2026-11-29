@@ -48,7 +48,19 @@ class CorpusSource(BaseModel):
     @field_validator("origin_url")
     @classmethod
     def validate_origin_url(cls, value: AnyUrl) -> AnyUrl:
-        """Require HTTPS for the parsed source URL."""
+        """Require HTTPS for the parsed source URL.
+
+        Args:
+            value:
+                Parsed origin URL from the manifest.
+
+        Returns:
+            The original URL when it uses HTTPS.
+
+        Raises:
+            ValueError:
+                The URL scheme is not HTTPS.
+        """
         if value.scheme != "https":
             raise ValueError("origin URL must use HTTPS")
         return value
@@ -133,14 +145,34 @@ class EvaluationCase(BaseModel):
     @field_validator("required_facts")
     @classmethod
     def validate_required_facts(cls, values: tuple[str, ...]) -> tuple[str, ...]:
-        """Require non-blank text for each fact."""
+        """Require non-blank text for each fact.
+
+        Args:
+            values:
+                Facts to check, which may be empty for an abstention.
+
+        Returns:
+            The original tuple of facts.
+
+        Raises:
+            ValueError:
+                A fact does not contain non-whitespace text.
+        """
         if any(re.search(NON_BLANK_PATTERN, value) is None for value in values):
             raise ValueError("required facts must contain non-blank text")
         return values
 
     @model_validator(mode="after")
     def validate_expectations(self) -> Self:
-        """Check that the facts and evidence agree with the expected outcome."""
+        """Check that the facts and evidence agree with the expected outcome.
+
+        Returns:
+            The validated evaluation case.
+
+        Raises:
+            ValueError:
+                An answer lacks facts or evidence, or an abstention includes either.
+        """
         if self.expected_outcome == "answer":
             if not self.required_facts or not self.expected_evidence:
                 raise ValueError("an answer requires facts and evidence")

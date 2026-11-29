@@ -1,3 +1,5 @@
+"""Exercise HTTP routes, authentication, and request logging through ASGI."""
+
 import json
 from uuid import UUID
 
@@ -18,10 +20,23 @@ pytestmark = [pytest.mark.anyio, pytest.mark.parametrize("anyio_backend", ["asyn
 
 
 class _ReadinessProbe:
+    """Report a fixed database readiness state for API tests."""
+
     def __init__(self, ready: bool) -> None:
+        """Set the state returned by the probe.
+
+        Args:
+            ready:
+                Whether the database should appear ready.
+        """
         self._ready = ready
 
     async def is_ready(self) -> bool:
+        """Return the configured readiness state.
+
+        Returns:
+            True if the fixture configured the database as ready.
+        """
         return self._ready
 
 
@@ -33,6 +48,23 @@ def _api_client(
     identity_resolver: IdentityResolver | None = None,
     raise_app_exceptions: bool = True,
 ) -> httpx.AsyncClient:
+    """Create an in-process API client with injectable dependencies.
+
+    Args:
+        database_ready:
+            Readiness state reported by the database probe.
+        settings:
+            API configuration override, if supplied.
+        identity_verifier:
+            Credential verifier override, if supplied.
+        identity_resolver:
+            Identity resolver override, if supplied.
+        raise_app_exceptions:
+            Whether the transport should propagate unhandled exceptions.
+
+    Returns:
+        An async client that sends requests directly to the ASGI application.
+    """
     app = create_app(
         settings=settings,
         readiness_probe=_ReadinessProbe(database_ready),
@@ -44,13 +76,41 @@ def _api_client(
 
 
 class _IdentityVerifier:
+    """Simulate credential verification and capture its inputs.
+
+    Attributes:
+        credentials:
+            The latest assertion and access token, or None until verification.
+    """
+
     def __init__(self, failure: Exception | None = None) -> None:
+        """Initialize credential capture and optional failure simulation.
+
+        Args:
+            failure:
+                Exception to raise on verification, if supplied.
+        """
         self._failure = failure
         self.credentials: tuple[str, str] | None = None
 
     async def verify(
         self, identity_assertion: str, access_token: str
     ) -> AuthenticatedPrincipal:
+        """Record both credentials and return a fixed reviewer on success.
+
+        Args:
+            identity_assertion:
+                Assertion to capture for later assertions.
+            access_token:
+                Access token to capture alongside the assertion.
+
+        Returns:
+            Synthetic authenticated reviewer when no failure is configured.
+
+        Raises:
+            Exception:
+                The configured verification failure, if supplied.
+        """
         self.credentials = (identity_assertion, access_token)
         if self._failure is not None:
             raise self._failure
@@ -61,10 +121,27 @@ class _IdentityVerifier:
 
 
 class _IdentityResolver:
+    """Simulate internal identity resolution for an authenticated reviewer.
+
+    Attributes:
+        principal:
+            The latest principal received, or None before resolution.
+    """
+
     def __init__(self) -> None:
+        """Initialize principal capture before the first resolution."""
         self.principal: AuthenticatedPrincipal | None = None
 
     async def execute(self, principal: AuthenticatedPrincipal) -> Identity:
+        """Capture the principal and associate it with a fixed internal ID.
+
+        Args:
+            principal:
+                Verified principal to capture.
+
+        Returns:
+            Identity with a fixed UUID and the supplied principal's subject and email.
+        """
         self.principal = principal
         return Identity(
             id=UUID("11111111-1111-1111-1111-111111111111"),
@@ -74,6 +151,11 @@ class _IdentityResolver:
 
 
 def _authenticated_settings() -> ApiSettings:
+    """Build API settings with synthetic ALB and Cognito trust anchors.
+
+    Returns:
+        Settings enabling the ALB/Cognito authentication path.
+    """
     return ApiSettings(
         authentication_mode="alb_cognito",
         alb_arn="arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/test/1",
@@ -85,6 +167,7 @@ def _authenticated_settings() -> ApiSettings:
 
 
 async def test_message_crosses_api_boundary_with_correlation_id() -> None:
+    """Verify that the placeholder response carries the request correlation ID."""
     async with _api_client() as client:
         response = await client.post(
             "/v1/messages",
@@ -107,6 +190,12 @@ async def test_message_crosses_api_boundary_with_correlation_id() -> None:
 async def test_request_log_is_structured_correlated_and_content_free(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Verify that structured request logs carry correlation and omit the message.
+
+    Args:
+        capsys:
+            Fixture used to read the structured records from stderr.
+    """
     async with _api_client() as client:
         response = await client.post(
             "/v1/messages",
@@ -127,6 +216,7 @@ async def test_request_log_is_structured_correlated_and_content_free(
 
 
 async def test_malformed_message_returns_bounded_error() -> None:
+    """Verify that blank messages yield a correlated validation error."""
     async with _api_client() as client:
         response = await client.post("/v1/messages", json={"message": "   "})
 
@@ -138,6 +228,7 @@ async def test_malformed_message_returns_bounded_error() -> None:
 
 
 async def test_unsafe_incoming_correlation_id_is_replaced() -> None:
+    """Verify that the response consistently uses a replacement correlation ID."""
     async with _api_client() as client:
         response = await client.post(
             "/v1/messages",
@@ -151,6 +242,7 @@ async def test_unsafe_incoming_correlation_id_is_replaced() -> None:
 
 
 async def test_health_endpoints_report_process_health() -> None:
+    """Verify that both health endpoints report a healthy API service."""
     for path in ("/health/live", "/health/ready"):
         async with _api_client() as client:
             response = await client.get(path)
@@ -159,6 +251,7 @@ async def test_health_endpoints_report_process_health() -> None:
 
 
 async def test_failed_readiness_does_not_change_liveness() -> None:
+    """Verify that database failure leaves the API live while it is unready."""
     async with _api_client(database_ready=False) as client:
         readiness_response = await client.get("/health/ready")
     async with _api_client(database_ready=False) as client:
@@ -174,6 +267,7 @@ async def test_failed_readiness_does_not_change_liveness() -> None:
 
 
 async def test_protected_message_requires_both_credentials() -> None:
+    """Verify that a protected message without credentials is rejected."""
     async with _api_client(
         settings=_authenticated_settings(),
         identity_verifier=_IdentityVerifier(),
@@ -188,6 +282,12 @@ async def test_protected_message_requires_both_credentials() -> None:
 async def test_protected_message_resolves_verified_internal_identity(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Verify that the verified reviewer reaches identity resolution and logs.
+
+    Args:
+        capsys:
+            Fixture used to read authentication and resolution logs.
+    """
     verifier = _IdentityVerifier()
     resolver = _IdentityResolver()
     async with _api_client(
@@ -216,6 +316,7 @@ async def test_protected_message_resolves_verified_internal_identity(
 
 
 async def test_invalid_or_unauthorized_credentials_fail_safely() -> None:
+    """Verify distinct authentication and authorization statuses with safe bodies."""
     for failure, expected_status in (
         (AuthenticationError("forged"), 401),
         (AuthorizationError("not a reviewer"), 403),
@@ -242,12 +343,25 @@ async def test_invalid_or_unauthorized_credentials_fail_safely() -> None:
 
 
 class _FailingIdentityResolver:
+    """Simulate a backend identity lookup failure with a private diagnostic."""
+
     async def execute(self, principal: AuthenticatedPrincipal) -> Identity:
+        """Raise the simulated database error for any principal.
+
+        Args:
+            principal:
+                Principal passed to the failing resolver and discarded.
+
+        Raises:
+            RuntimeError:
+                Always raised to simulate a private database failure.
+        """
         del principal
         raise RuntimeError("database password must stay private")
 
 
 async def test_unexpected_failure_returns_bounded_correlated_error() -> None:
+    """Verify that resolver failure yields a generic, correlated server error."""
     verifier = _IdentityVerifier()
     async with _api_client(
         settings=_authenticated_settings(),
@@ -276,6 +390,7 @@ async def test_unexpected_failure_returns_bounded_correlated_error() -> None:
 
 
 async def test_logout_expires_alb_cookie_shards_and_uses_cognito() -> None:
+    """Verify that logout expires all session cookie shards and redirects to Cognito."""
     async with _api_client(
         settings=_authenticated_settings(),
         identity_verifier=_IdentityVerifier(),

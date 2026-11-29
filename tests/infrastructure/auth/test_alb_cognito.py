@@ -1,3 +1,5 @@
+"""Test ALB and Cognito credential verification with local keys."""
+
 import asyncio
 import json
 import time
@@ -26,18 +28,50 @@ ALB_ARN = (
 def _signing_key_response(
     request: httpx.Request, *, responses: dict[str, httpx.Response]
 ) -> httpx.Response:
+    """Serve the prepared signing key response by path or return a 404.
+
+    Args:
+        request:
+            Mock request whose URL path selects the response.
+        responses:
+            Prepared key endpoint responses indexed by URL path.
+
+    Returns:
+        The configured response or HTTP 404 for an unknown path.
+    """
     if request.url.path in responses:
         return responses[request.url.path]
     return httpx.Response(404)
 
 
 def _fail_signing_key_request(request: httpx.Request) -> httpx.Response:
+    """Simulate a connection failure when fetching signing keys.
+
+    Args:
+        request:
+            Mock request to attach to the simulated network error.
+
+    Raises:
+        httpx.ConnectError:
+            Always raised to simulate an unavailable key endpoint.
+    """
     raise httpx.ConnectError("Signing keys unavailable.", request=request)
 
 
 def _credentials(
     groups: list[str], *, email_verified: bool | str = True
 ) -> tuple[str, str, httpx.MockTransport]:
+    """Build signed credentials for one subject and serve their public keys.
+
+    Args:
+        groups:
+            Cognito group claims to include in the access token.
+        email_verified:
+            Value to include as the assertion's email verification claim.
+
+    Returns:
+        The ALB assertion, Cognito access token, and mock signing key transport.
+    """
     now = int(time.time())
     subject = "11111111-2222-3333-4444-555555555555"
     alb_private_key = ec.generate_private_key(ec.SECP256R1())
@@ -89,6 +123,15 @@ def _credentials(
 
 
 def _verifier(transport: httpx.MockTransport) -> AlbCognitoIdentityVerifier:
+    """Build a reviewer-only verifier that fetches keys through the mock transport.
+
+    Args:
+        transport:
+            Mock transport supplying key lookup responses.
+
+    Returns:
+        Verifier configured with the synthetic ALB, user pool, app client, and group.
+    """
     return AlbCognitoIdentityVerifier(
         region=REGION,
         load_balancer_arn=ALB_ARN,
@@ -100,6 +143,7 @@ def _verifier(transport: httpx.MockTransport) -> AlbCognitoIdentityVerifier:
 
 
 def test_verifies_matching_reviewer_credentials() -> None:
+    """Verify that matching signed credentials yield a reviewer principal."""
     assertion, access_token, transport = _credentials(["reviewers"])
 
     principal = asyncio.run(_verifier(transport).verify(assertion, access_token))
@@ -109,6 +153,7 @@ def test_verifies_matching_reviewer_credentials() -> None:
 
 
 def test_rejects_verified_principal_outside_reviewers() -> None:
+    """Verify that a verified principal needs reviewer group membership."""
     assertion, access_token, transport = _credentials(["other-group"])
 
     with pytest.raises(AuthorizationError):
@@ -116,6 +161,7 @@ def test_rejects_verified_principal_outside_reviewers() -> None:
 
 
 def test_rejects_credentials_when_signing_keys_are_unavailable() -> None:
+    """Verify that missing signing keys prevent credential verification."""
     assertion, access_token, _transport = _credentials(["reviewers"])
     verifier = _verifier(httpx.MockTransport(_fail_signing_key_request))
 
@@ -125,6 +171,12 @@ def test_rejects_credentials_when_signing_keys_are_unavailable() -> None:
 
 @pytest.mark.parametrize("email_verified", [False, "false"])
 def test_ignores_unverified_email(email_verified: bool | str) -> None:
+    """Verify that both boolean and string false claims leave the email unset.
+
+    Args:
+        email_verified:
+            Boolean false or the string "false" in the signed claim.
+    """
     assertion, access_token, transport = _credentials(
         ["reviewers"], email_verified=email_verified
     )
@@ -135,6 +187,7 @@ def test_ignores_unverified_email(email_verified: bool | str) -> None:
 
 
 def test_rejects_client_controlled_identity_assertion() -> None:
+    """Verify that a valid access token cannot authenticate a forged assertion."""
     _assertion, access_token, transport = _credentials(["reviewers"])
 
     with pytest.raises(AuthenticationError):

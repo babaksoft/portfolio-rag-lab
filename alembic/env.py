@@ -36,7 +36,12 @@ def run_migrations_offline() -> None:
 
 
 def _run_migrations(connection: Connection) -> None:
-    """Apply migrations through one synchronous connection facade."""
+    """Apply migrations through one synchronous connection facade.
+
+    Args:
+        connection:
+            Synchronous facade supplied by the asynchronous SQLAlchemy connection.
+    """
     context.configure(connection=connection, target_metadata=target_metadata)
 
     with context.begin_transaction():

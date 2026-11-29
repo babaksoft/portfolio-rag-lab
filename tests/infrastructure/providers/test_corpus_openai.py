@@ -23,10 +23,28 @@ from portfolio_rag.infrastructure.providers import (
 def _mock_client(
     requests: list[tuple[str, dict[str, object]]], response_status: int
 ) -> OpenAI:
-    """Create a client with predictable token counts and a configurable outcome."""
+    """Create a client with predictable token counts and a configurable outcome.
+
+    Args:
+        requests:
+            List that records each request path and decoded body.
+        response_status:
+            HTTP status to use for inference responses.
+
+    Returns:
+        OpenAI client configured with a mock HTTP transport.
+    """
 
     def respond(request: httpx.Request) -> httpx.Response:
-        """Record the request and return the synthetic count or inference response."""
+        """Record the request and return the synthetic count or inference response.
+
+        Args:
+            request:
+                Provider request whose path and payload are recorded.
+
+        Returns:
+            Synthetic token count or inference response based on the request path.
+        """
         body = json.loads(request.content)
         requests.append((request.url.path, body))
         if request.url.path.endswith("input_tokens"):
@@ -66,7 +84,18 @@ def _mock_client(
 def test_successful_usage_replaces_worst_case_reservation(
     tmp_path: Path, model: CorpusModel, reasoning: str, expected_cost: Decimal
 ) -> None:
-    """Settle two requests at the configured rates and verify the exact remaining budget."""
+    """Settle two requests at the configured rates and verify the exact remaining budget.
+
+    Args:
+        tmp_path:
+            Directory for an isolated SQLite ledger.
+        model:
+            Model identifier to submit for inference.
+        reasoning:
+            Expected reasoning effort in the inference payload.
+        expected_cost:
+            Expected settled cost of one inference in US dollars.
+    """
     requests: list[tuple[str, dict[str, object]]] = []
     budget = DbCorpusBudget(tmp_path / "spend.sqlite")
     budget.reserve(Decimal("1.90"), pilot=True)
@@ -96,7 +125,12 @@ def test_successful_usage_replaces_worst_case_reservation(
 def test_failed_request_keeps_reservation_and_prevents_a_second_inference(
     tmp_path: Path,
 ) -> None:
-    """Keep an unknown charge and reject an inference that exceeds the pilot limit."""
+    """Keep an unknown charge and reject an inference that exceeds the pilot limit.
+
+    Args:
+        tmp_path:
+            Directory for the ledger shared by the two generation attempts.
+    """
     requests: list[tuple[str, dict[str, object]]] = []
     ledger = tmp_path / "spend.sqlite"
     budget = DbCorpusBudget(ledger)
@@ -116,10 +150,23 @@ def test_failed_request_keeps_reservation_and_prevents_a_second_inference(
 
 
 def test_count_failure_reports_only_safe_provider_details(tmp_path: Path) -> None:
-    """Expose the counting status and identifiers without leaking the response body."""
+    """Expose the counting status and identifiers without leaking the response body.
+
+    Args:
+        tmp_path:
+            Directory checked for an unexpectedly created budget ledger.
+    """
 
     def respond(request: httpx.Request) -> httpx.Response:
-        """Return a synthetic rate limit with sensitive text in the body."""
+        """Return a synthetic rate limit with sensitive text in the body.
+
+        Args:
+            request:
+                Token count request received by the mock transport.
+
+        Returns:
+            HTTP 429 response with synthetic diagnostic fields and private text.
+        """
         return httpx.Response(
             429,
             headers={"x-request-id": "req_count"},
@@ -151,7 +198,12 @@ def test_count_failure_reports_only_safe_provider_details(tmp_path: Path) -> Non
 
 
 def test_total_allowance_includes_pilot_spend(tmp_path: Path) -> None:
-    """Count prior pilot charges in an existing ledger against the total limit."""
+    """Count prior pilot charges in an existing ledger against the total limit.
+
+    Args:
+        tmp_path:
+            Directory for a ledger preloaded with a prior pilot charge.
+    """
     ledger = tmp_path / "spend.sqlite"
     with closing(sqlite3.connect(ledger)) as connection, connection:
         connection.execute(
