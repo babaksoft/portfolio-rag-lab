@@ -33,7 +33,23 @@ class LoadedCorpus(BaseModel):
 
 
 def _read_document(path: Path, source: CorpusSource) -> str:
-    """Verify a document's hash and decode its Markdown."""
+    """Verify a document's hash and decode its Markdown.
+
+    Args:
+        path:
+            Path to the Markdown file in the corpus.
+        source:
+            Manifest entry containing the expected SHA-256 digest.
+
+    Returns:
+        The verified Markdown decoded as UTF-8.
+
+    Raises:
+        ValueError:
+            The hash differs or the file lacks nonblank UTF-8 text.
+        OSError:
+            The document cannot be read.
+    """
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != source.content_sha256:
         raise ValueError(f"content hash mismatch for {path.name}")

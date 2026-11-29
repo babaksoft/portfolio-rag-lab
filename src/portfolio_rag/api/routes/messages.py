@@ -30,7 +30,19 @@ async def answer_message(
     service: Annotated[AnswerMessageService, Depends(get_answer_message_service)],
     identity: Annotated[Identity, Depends(get_current_identity)],
 ) -> MessageResponse:
-    """Validate and answer one message through the application service."""
+    """Validate and answer one message through the application service.
+
+    Args:
+        request:
+            Validated message payload for this turn.
+        service:
+            Application service that answers the message.
+        identity:
+            Identity resolved by FastAPI before the handler runs.
+
+    Returns:
+        The answer, placeholder flag, and current request correlation ID.
+    """
     result = service.execute(request.message)
     return MessageResponse(
         answer=result.answer,

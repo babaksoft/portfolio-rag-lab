@@ -63,7 +63,15 @@ class SummaryUnit(BaseModel):
 
     @model_validator(mode="after")
     def _validate_source(self) -> Self:
-        """Validate the public pin and unambiguous literal Git paths."""
+        """Validate the public pin and unambiguous literal Git paths.
+
+        Returns:
+            The validated summary unit.
+
+        Raises:
+            ValueError:
+                The public URL is invalid or unpinned, or a file path is unsafe or duplicated.
+        """
         origin = urlsplit(self.origin_url)
         if origin.scheme != "https" or not origin.hostname or origin.username:
             raise ValueError("origin must be a public HTTPS URL")
@@ -96,7 +104,21 @@ class _Selection(BaseModel):
 
 
 def load_summary_units(path: Path) -> tuple[SummaryUnit, ...]:
-    """Load the selected units from JSON in stable order."""
+    """Load the selected units from JSON in stable order.
+
+    Args:
+        path:
+            Path to the JSON file defining the summary units.
+
+    Returns:
+        Validated units in the order specified by the selection.
+
+    Raises:
+        ValueError:
+            The selection is invalid or contains duplicate source IDs.
+        OSError:
+            The selection cannot be read.
+    """
     units = _Selection.model_validate_json(path.read_bytes()).units
     if len({unit.source_id for unit in units}) != len(units):
         raise ValueError("summary source IDs must be unique")
@@ -104,7 +126,21 @@ def load_summary_units(path: Path) -> tuple[SummaryUnit, ...]:
 
 
 def read_snapshot(repositories: Path, unit: SummaryUnit) -> dict[str, str]:
-    """Read regular UTF-8 blobs from the pinned commit in selection order."""
+    """Read regular UTF-8 blobs from the pinned commit in selection order.
+
+    Args:
+        repositories:
+            Parent directory containing the local repositories.
+        unit:
+            Summary unit identifying the repository, commit, and literal file paths.
+
+    Returns:
+        A mapping of selected paths to decoded text, in selection order.
+
+    Raises:
+        ValueError:
+            The revision or selected files cannot be read as a pinned UTF-8 snapshot.
+    """
     repository = repositories / unit.repository
     try:
         if _git(repository, "cat-file", "-t", unit.commit).strip() != b"commit":
@@ -130,7 +166,23 @@ def read_snapshot(repositories: Path, unit: SummaryUnit) -> dict[str, str]:
 
 
 def _git(repository: Path, *args: str) -> bytes:
-    """Read Git plumbing output using actual objects and literal pathspecs."""
+    """Read Git plumbing output using actual objects and literal pathspecs.
+
+    Args:
+        repository:
+            Local repository in which to run Git.
+        args:
+            Git subcommand and its argument strings.
+
+    Returns:
+        The command's standard output bytes.
+
+    Raises:
+        subprocess.SubprocessError:
+            Git exits unsuccessfully or exceeds the timeout.
+        OSError:
+            The Git process cannot be started.
+    """
     return subprocess.run(
         [
             "git",

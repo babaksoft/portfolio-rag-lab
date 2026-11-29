@@ -26,16 +26,13 @@
   callables and type all production class attributes. `self` and `cls` need no
   annotation. Tests, fixtures, and one-line local callbacks are exempt unless
   an annotation improves clarity or is required by the type checker.
-- Give every first-party Python module, class, and callable a Google-style
-  docstring. This includes constructors, dunder methods, property accessors,
-  protocol methods, overrides, local callbacks, tests, and fixtures.
-- Document public class and instance attributes and all Pydantic fields in the
-  class docstring's `Attributes:` section. Document constructor parameters
-  that initialize private attributes in the `__init__` docstring's `Args:`
-  section.
-- Omit empty `Args:` sections and omit `Returns:` for `None`. Under `Args:`,
-  `Raises:`, and `Attributes:`, put each name on its own line and indent its
-  description beneath it.
+- Write a Google-style docstring for every first-party Python module, class,
+  function, and method, including private and nested definitions, `__init__`,
+  tests, and fixtures. There are no exemptions.
+- Document parameters in `Args:`, results in `Returns:` or `Yields:`, and
+  expected errors in `Raises:`. Use `Attributes:` for public class and
+  instance attributes and all Pydantic fields. Put names on separate lines
+  with indented descriptions. Omit empty sections and `Returns:` for `None`.
 - Use single blank lines to separate logical phases within a callable.
   If a callable needs several phases or section-label comments, prefer extracting
   well-named helpers.

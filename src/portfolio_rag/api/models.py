@@ -24,7 +24,19 @@ class MessageRequest(BaseModel):
     @field_validator("message")
     @classmethod
     def message_must_contain_text(cls, value: str) -> str:
-        """Reject messages containing only whitespace."""
+        """Reject messages containing only whitespace.
+
+        Args:
+            value:
+                Message text after type and length validation.
+
+        Returns:
+            The original text, including any surrounding whitespace.
+
+        Raises:
+            ValueError:
+                The text contains no non-whitespace characters.
+        """
         if not value.strip():
             raise ValueError("message must contain non-whitespace text")
         return value

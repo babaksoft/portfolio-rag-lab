@@ -1,3 +1,5 @@
+"""Exercise database readiness and identity persistence against PostgreSQL."""
+
 import os
 from uuid import uuid4
 
@@ -19,6 +21,7 @@ TEST_DATABASE_URL_VARIABLE = "PORTFOLIO_RAG_TEST_DATABASE_URL"
 @pytest.mark.anyio
 @pytest.mark.parametrize("anyio_backend", ["asyncio"])
 async def test_migrated_database_is_ready_and_has_pgvector() -> None:
+    """Verify readiness, pgvector installation, and stable identity upserts."""
     database_url = os.getenv(TEST_DATABASE_URL_VARIABLE)
     if database_url is None:
         pytest.skip(f"{TEST_DATABASE_URL_VARIABLE} is not configured")

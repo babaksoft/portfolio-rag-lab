@@ -16,7 +16,15 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 async def logout(
     settings: Annotated[ApiSettings, Depends(get_api_settings)],
 ) -> RedirectResponse:
-    """Expire ALB session cookies and redirect through Cognito sign-out."""
+    """Expire ALB session cookies and redirect through Cognito sign-out.
+
+    Args:
+        settings:
+            Authentication configuration and approved redirect destination.
+
+    Returns:
+        An HTTP 303 to Cognito with session cookie deletions, or to the local root.
+    """
     if (
         settings.authentication_mode != "alb_cognito"
         or settings.cognito_domain is None

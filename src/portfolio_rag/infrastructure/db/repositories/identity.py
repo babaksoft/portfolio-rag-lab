@@ -15,11 +15,24 @@ class DbIdentityRepository:
     """Resolve identities in a short, repository-owned database transaction."""
 
     def __init__(self, session_factory: Callable[[], AsyncSession]) -> None:
-        """Initialize the repository with the process-owned session factory."""
+        """Initialize the repository with the process-owned session factory.
+
+        Args:
+            session_factory:
+                Factory used to open a session for each resolution.
+        """
         self._session_factory: Callable[[], AsyncSession] = session_factory
 
     async def resolve(self, principal: AuthenticatedPrincipal) -> Identity:
-        """Create or refresh the identity for an external subject atomically."""
+        """Create or refresh the identity for an external subject atomically.
+
+        Args:
+            principal:
+                Verified subject and latest optional email to store.
+
+        Returns:
+            The committed identity, with its stable UUID and refreshed email.
+        """
         statement = (
             insert(IdentityModel)
             .values(

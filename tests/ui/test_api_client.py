@@ -1,3 +1,5 @@
+"""Test the UI's typed HTTP client and its user-facing error mapping."""
+
 from unittest.mock import Mock
 
 import httpx
@@ -7,10 +9,21 @@ from portfolio_rag.ui import ApiClientError, PortfolioApiClient, UiSettings
 
 
 def _fail_request(_request: httpx.Request) -> httpx.Response:
+    """Simulate a transport failure with a private diagnostic.
+
+    Args:
+        _request:
+            Outgoing request accepted by the mock transport and ignored.
+
+    Raises:
+        httpx.ConnectError:
+            Always raised to simulate an unavailable backend.
+    """
     raise httpx.ConnectError("private diagnostic detail")
 
 
 def test_api_client_sends_and_returns_typed_message() -> None:
+    """Verify the outbound payload and headers and the parsed answer fields."""
     handle_request = Mock(
         return_value=httpx.Response(
             200,
@@ -44,6 +57,7 @@ def test_api_client_sends_and_returns_typed_message() -> None:
 
 
 def test_api_client_translates_unavailable_backend() -> None:
+    """Verify that a connection failure yields a generic availability message."""
     client = PortfolioApiClient(
         UiSettings(), transport=httpx.MockTransport(_fail_request)
     )
@@ -59,6 +73,7 @@ def test_api_client_translates_unavailable_backend() -> None:
 
 
 def test_api_client_rejects_invalid_backend_contract() -> None:
+    """Verify that a success response missing required fields is rejected."""
     transport = httpx.MockTransport(
         Mock(return_value=httpx.Response(200, json={"answer": "untyped"}))
     )
@@ -81,6 +96,16 @@ def test_api_client_rejects_invalid_backend_contract() -> None:
 def test_api_client_distinguishes_authentication_and_backend_failures(
     status: int, code: str, message: str
 ) -> None:
+    """Verify distinct user-facing errors for authentication, authorization, and server failures.
+
+    Args:
+        status:
+            HTTP status supplied by the mock backend.
+        code:
+            Expected stable API client error code.
+        message:
+            Expected substring of the user-facing error message.
+    """
     client = PortfolioApiClient(
         UiSettings(),
         transport=httpx.MockTransport(Mock(return_value=httpx.Response(status))),

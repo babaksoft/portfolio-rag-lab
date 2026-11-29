@@ -39,14 +39,35 @@ class _FakeGenerator:
     def __init__(
         self, *, bad_reference: bool = False, fail_count: int | None = None
     ) -> None:
-        """Configure a count or draft failure."""
+        """Configure a count or draft failure.
+
+        Args:
+            bad_reference:
+                Whether to cite an unselected file in generated output.
+            fail_count:
+                One-based count request to fail, or None to count every request.
+        """
         self.bad_reference = bad_reference
         self.fail_count = fail_count
         self.counted_payloads: list[str] = []
         self.payloads: list[str] = []
 
     def count_input_tokens(self, instructions: str, source_payload: str) -> int:
-        """Record the count request and return synthetic usage unless it fails."""
+        """Record the count request and return synthetic usage unless it fails.
+
+        Args:
+            instructions:
+                Instruction text received from the service and ignored by the fake.
+            source_payload:
+                Serialized selection to capture for later checks.
+
+        Returns:
+            Fixed input count of 10 tokens.
+
+        Raises:
+            ValueError:
+                The configured synthetic failure has been reached.
+        """
         self.counted_payloads.append(source_payload)
         if len(self.counted_payloads) == self.fail_count:
             raise ValueError("synthetic count failure")
@@ -55,7 +76,19 @@ class _FakeGenerator:
     def generate(
         self, instructions: str, source_payload: str, *, input_tokens: int
     ) -> GenerationResponse:
-        """Return synthetic usage and a draft referencing the first selected path."""
+        """Return synthetic usage and a draft referencing the first selected path.
+
+        Args:
+            instructions:
+                Instruction text received from the service and ignored by the fake.
+            source_payload:
+                Serialized selection used to choose the cited path.
+            input_tokens:
+                Previously counted usage to include in the fake response.
+
+        Returns:
+            Synthetic JSON draft and token usage.
+        """
         self.payloads.append(source_payload)
         path = next(iter(json.loads(source_payload)["files"]))
         return GenerationResponse(
@@ -73,7 +106,21 @@ class _FakeGenerator:
 
 
 def _git(repository: Path, *args: str) -> str:
-    """Run a Git command in the disposable fixture repository."""
+    """Run a Git command in the disposable fixture repository.
+
+    Args:
+        repository:
+            Directory of the disposable Git repository.
+        args:
+            Git subcommand and arguments to run.
+
+    Returns:
+        Standard output with surrounding whitespace stripped.
+
+    Raises:
+        subprocess.CalledProcessError:
+            Git exits with a nonzero status.
+    """
     return subprocess.run(
         ["git", "-C", str(repository), *args],
         check=True,
@@ -84,7 +131,15 @@ def _git(repository: Path, *args: str) -> str:
 
 @pytest.fixture
 def seed_units(tmp_path: Path) -> tuple[SummaryUnit, ...]:
-    """Commit seed documents to a temporary Git repository and select them by hash."""
+    """Commit seed documents to a temporary Git repository and select them by hash.
+
+    Args:
+        tmp_path:
+            Directory in which to create the disposable checkout.
+
+    Returns:
+        Summary units pinned to the fixture commit, in seed manifest order.
+    """
     repository = tmp_path / "fixture"
     repository.mkdir()
     _git(repository, "init", "-q")
@@ -122,7 +177,19 @@ def seed_units(tmp_path: Path) -> tuple[SummaryUnit, ...]:
 def _workflow(
     tmp_path: Path, seed_units: tuple[SummaryUnit, ...], generator: _FakeGenerator
 ) -> CorpusGenerationWorkflow:
-    """Configure the offline workflow with a fake model and temporary paths."""
+    """Configure the offline workflow with a fake model and temporary paths.
+
+    Args:
+        tmp_path:
+            Root for the fixture repository and staged candidates.
+        seed_units:
+            Ordered source units to summarize.
+        generator:
+            Fake provider used to count and generate summaries.
+
+    Returns:
+        Configured workflow for the selected fixture inputs.
+    """
     return CorpusGenerationWorkflow(
         GenerateCorpusSummaryService(generator),
         tmp_path,
@@ -138,7 +205,16 @@ def _workflow(
 
 
 def _evaluation(path: Path, version: str, source_id: str) -> None:
-    """Write an evaluation fixture that cites the expected draft line."""
+    """Write an evaluation fixture that cites the expected draft line.
+
+    Args:
+        path:
+            File to write the evaluation dataset to.
+        version:
+            Corpus hash to pin the dataset to.
+        source_id:
+            Source whose generated fifth line the answer should cite.
+    """
     path.write_text(
         json.dumps(
             {
@@ -166,7 +242,14 @@ def _evaluation(path: Path, version: str, source_id: str) -> None:
 async def test_generation_and_promotion_preserve_prior_release(
     tmp_path: Path, seed_units: tuple[SummaryUnit, ...]
 ) -> None:
-    """Publish from committed inputs and reject a tampered candidate on re-promotion."""
+    """Publish from committed inputs and reject a tampered candidate on re-promotion.
+
+    Args:
+        tmp_path:
+            Directory holding the checkout, candidate, and release paths.
+        seed_units:
+            Committed selections used to generate the candidate.
+    """
     generator = _FakeGenerator()
     source_path = tmp_path / "fixture" / seed_units[0].files[0]
     source_path.write_text("Uncommitted edit", encoding="utf-8")
@@ -203,7 +286,14 @@ async def test_generation_and_promotion_preserve_prior_release(
 async def test_generation_rejects_output_with_unselected_evidence(
     tmp_path: Path, seed_units: tuple[SummaryUnit, ...]
 ) -> None:
-    """Reject a draft with an unsupported file reference before staging."""
+    """Reject a draft with an unsupported file reference before staging.
+
+    Args:
+        tmp_path:
+            Directory checked for unwanted staged output.
+        seed_units:
+            Committed selections that define valid evidence paths.
+    """
     generator = _FakeGenerator(bad_reference=True)
     with pytest.raises(ValueError, match="file outside the summary selection"):
         await _workflow(tmp_path, seed_units, generator).execute()
@@ -216,7 +306,14 @@ async def test_generation_rejects_output_with_unselected_evidence(
 async def test_late_count_failure_prevents_all_generation(
     tmp_path: Path, seed_units: tuple[SummaryUnit, ...]
 ) -> None:
-    """Name the failed unit and keep all inference unsent when preflight fails."""
+    """Name the failed unit and keep all inference unsent when preflight fails.
+
+    Args:
+        tmp_path:
+            Directory checked for unwanted staged output.
+        seed_units:
+            Ordered selections whose second count is configured to fail.
+    """
     generator = _FakeGenerator(fail_count=2)
 
     with pytest.raises(

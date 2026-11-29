@@ -17,7 +17,12 @@ logger = logging.getLogger(__name__)
 
 
 class _MessagePayload(BaseModel):
-    """Serialized backend request payload."""
+    """Serialized backend request payload.
+
+    Attributes:
+        message:
+            User message serialized into the backend request body.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -50,10 +55,24 @@ class MessageResult(BaseModel):
 
 
 class ApiClientError(Exception):
-    """Bounded backend failure safe to present in the UI."""
+    """Bounded backend failure safe to present in the UI.
+
+    Attributes:
+        code:
+            Stable error category used to classify a backend failure.
+        user_message:
+            Safe text available for display in the UI.
+    """
 
     def __init__(self, code: str, user_message: str) -> None:
-        """Initialize an error category and its safe presentation text."""
+        """Initialize an error category and its safe presentation text.
+
+        Args:
+            code:
+                Stable error category for callers to inspect.
+            user_message:
+                Safe text for display and for the exception message.
+        """
         super().__init__(user_message)
         self.code = code
         self.user_message = user_message
@@ -67,7 +86,14 @@ class PortfolioApiClient:
         settings: UiSettings,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
-        """Initialize the client from process settings and an optional transport."""
+        """Initialize the client from process settings and an optional transport.
+
+        Args:
+            settings:
+                UI configuration providing the backend URL and request timeout.
+            transport:
+                Optional HTTP transport override, primarily for in-process tests.
+        """
         self._base_url = str(settings.api_base_url).rstrip("/")
         self._timeout_seconds = settings.api_timeout_seconds
         self._transport = transport
@@ -175,7 +201,16 @@ class PortfolioApiClient:
 
 
 def _log_failure(correlation_id: str, error_code: str, started_at: float) -> None:
-    """Log a safe, correlated backend failure without request or credentials."""
+    """Log a safe, correlated backend failure without request or credentials.
+
+    Args:
+        correlation_id:
+            Identifier linking the failure with the originating request.
+        error_code:
+            Stable category describing the backend failure.
+        started_at:
+            Start reading from perf_counter, in seconds.
+    """
     logger.warning(
         "backend_request_failed",
         extra={

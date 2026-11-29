@@ -10,7 +10,20 @@ from portfolio_rag.infrastructure.db.models.base import Base
 
 
 class IdentityModel(Base):
-    """Persist a stable internal identifier for one Cognito subject."""
+    """Persist a stable internal identifier for one Cognito subject.
+
+    Attributes:
+        id:
+            Internal UUID assigned during initial resolution and retained across updates.
+        external_subject:
+            Non-null unique Cognito subject, up to 128 characters.
+        email:
+            Most recently resolved verified email, up to 320 characters, or null.
+        created_at:
+            Timezone-aware timestamp set by PostgreSQL on insertion.
+        updated_at:
+            Timezone-aware timestamp initialized on insertion and refreshed on update.
+    """
 
     __tablename__ = "identities"
 

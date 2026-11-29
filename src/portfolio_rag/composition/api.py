@@ -22,7 +22,17 @@ from portfolio_rag.infrastructure.db import Database, DbIdentityRepository
 async def _lifespan(
     application: FastAPI, *, database: Database | None
 ) -> AsyncGenerator[None, None]:
-    """Release process-owned database connections on shutdown."""
+    """Release process-owned database connections on shutdown.
+
+    Args:
+        application:
+            FastAPI instance passed by the lifespan hook.
+        database:
+            Process-owned database to dispose, if one was created.
+
+    Yields:
+        Control to FastAPI until shutdown.
+    """
     try:
         yield
     finally:

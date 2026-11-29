@@ -48,12 +48,34 @@ class CorpusSummaryGenerator(Protocol):
     """Generate a text completion from an instruction and a source payload."""
 
     def count_input_tokens(self, instructions: str, source_payload: str) -> int:
-        """Count and validate the input without generating a completion."""
+        """Count and validate the input without generating a completion.
+
+        Args:
+            instructions:
+                Instructions to use for generation.
+            source_payload:
+                Serialized source selection to send with the instructions.
+
+        Returns:
+            The input token count for the exact generation request.
+        """
 
     def generate(
         self, instructions: str, source_payload: str, *, input_tokens: int
     ) -> GenerationResponse:
-        """Generate one completion with its provider usage."""
+        """Generate one completion with its provider usage.
+
+        Args:
+            instructions:
+                Instructions used during input counting.
+            source_payload:
+                Serialized source selection used during input counting.
+            input_tokens:
+                Token count for the exact instructions and source payload.
+
+        Returns:
+            Completion text, provider model identifier, and usage when available.
+        """
 
 
 class CorpusSummaryRequest(BaseModel):
@@ -154,7 +176,23 @@ class GenerateCorpusSummaryService:
     def _generate(
         self, request: CorpusSummaryRequest, payload: str, input_tokens: int
     ) -> GenerationResponse:
-        """Generate and render one already counted source selection."""
+        """Generate and render one already counted source selection.
+
+        Args:
+            request:
+                Source selection and title for the rendered document.
+            payload:
+                Serialized source selection used during input counting.
+            input_tokens:
+                Previously counted input tokens for the request.
+
+        Returns:
+            Provider metadata and usage with the completion text rendered as Markdown.
+
+        Raises:
+            ValueError:
+                Generation fails, the draft is invalid, or it cites an unselected path.
+        """
         response = self._generator.generate(
             _INSTRUCTIONS, payload, input_tokens=input_tokens
         )

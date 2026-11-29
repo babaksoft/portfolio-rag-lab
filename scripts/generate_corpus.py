@@ -40,7 +40,11 @@ _WORK = _ROOT / ".corpus-work"
 
 
 def _parser() -> argparse.ArgumentParser:
-    """Define the offline inspection, generation and promotion commands."""
+    """Define the offline inspection, generation and promotion commands.
+
+    Returns:
+        Parser for inspect, generate, and promote commands.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     inspect = commands.add_parser(
@@ -79,7 +83,21 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _selected_units(selection: Path, source_id: str | None) -> tuple[SummaryUnit, ...]:
-    """Resolve an optional unit filter against the configured selection."""
+    """Resolve an optional unit filter against the configured selection.
+
+    Args:
+        selection:
+            Path to the JSON source selection.
+        source_id:
+            Optional identifier of a single unit to keep.
+
+    Returns:
+        Matching summary units in selection order.
+
+    Raises:
+        ValueError:
+            The selection is invalid or no unit matches the requested identifier.
+    """
     units = load_summary_units(selection)
     selected = tuple(
         unit for unit in units if source_id is None or unit.source_id == source_id
@@ -90,7 +108,19 @@ def _selected_units(selection: Path, source_id: str | None) -> tuple[SummaryUnit
 
 
 async def _generate(arguments: argparse.Namespace) -> Path:
-    """Run the workflow with the fixed standard OpenAI endpoint and durable budget."""
+    """Run the workflow with the fixed standard OpenAI endpoint and durable budget.
+
+    Args:
+        arguments:
+            Parsed generation options, including selection, model, and pilot flag.
+
+    Returns:
+        Path to the staged corpus candidate.
+
+    Raises:
+        ValueError:
+            Generation configuration or input is invalid, or generation fails.
+    """
     units = _selected_units(arguments.selection, arguments.unit)
     if arguments.pilot and len(units) != 1:
         raise ValueError("a pilot requires one summary unit")
@@ -126,7 +156,12 @@ async def _generate(arguments: argparse.Namespace) -> Path:
 
 
 def _inspect(arguments: argparse.Namespace) -> None:
-    """Print the verified file list and local input sizes."""
+    """Print the verified file list and local input sizes.
+
+    Args:
+        arguments:
+            Parsed options identifying the selection, optional unit, and checkouts.
+    """
     for unit in _selected_units(arguments.selection, arguments.unit):
         print(f"{unit.source_id} {unit.commit}")
         for path, content in read_snapshot(arguments.repositories, unit).items():

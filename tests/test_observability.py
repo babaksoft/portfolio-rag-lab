@@ -1,3 +1,5 @@
+"""Test the fields emitted by the structured log formatter."""
+
 import json
 import logging
 
@@ -5,6 +7,7 @@ from portfolio_rag import JsonLogFormatter
 
 
 def test_json_log_formatter_emits_only_bounded_operational_fields() -> None:
+    """Verify that operational context survives while messages and credentials are omitted."""
     record = logging.LogRecord(
         name="portfolio_rag.test",
         level=logging.ERROR,
@@ -31,6 +34,7 @@ def test_json_log_formatter_emits_only_bounded_operational_fields() -> None:
 
 
 def test_json_log_formatter_bounds_unclassified_library_logs() -> None:
+    """Verify the fallback event and omission of third-party diagnostic text."""
     record = logging.LogRecord(
         name="third_party",
         level=logging.WARNING,

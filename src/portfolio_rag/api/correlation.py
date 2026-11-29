@@ -21,14 +21,28 @@ logger = logging.getLogger(__name__)
 
 
 def get_correlation_id() -> str:
-    """Return the correlation identifier for the active request context."""
+    """Return the correlation identifier for the active request context.
+
+    Returns:
+        The active identifier, or "unknown" outside a bound context.
+    """
     return current_correlation_id()
 
 
 async def propagate_correlation_id(
     request: Request, call_next: _NextHandler
 ) -> Response:
-    """Make one safe correlation identifier available across the request path."""
+    """Make one safe correlation identifier available across the request path.
+
+    Args:
+        request:
+            Incoming HTTP request.
+        call_next:
+            Downstream handler to call with the correlation context bound.
+
+    Returns:
+        The downstream response or a generic server error, with the correlation header.
+    """
     correlation_id = _resolve_correlation_id(request)
     token = bind_correlation_id(correlation_id)
     started_at = perf_counter()
@@ -74,7 +88,15 @@ async def propagate_correlation_id(
 
 
 def _resolve_correlation_id(request: Request) -> str:
-    """Return a bounded incoming correlation identifier or create one."""
+    """Return a bounded incoming correlation identifier or create one.
+
+    Args:
+        request:
+            Request whose correlation header is inspected.
+
+    Returns:
+        The validated header value or a newly generated UUID string.
+    """
     candidate = request.headers.get(CORRELATION_HEADER, "").strip()
     if (
         candidate
@@ -88,7 +110,15 @@ def _resolve_correlation_id(request: Request) -> str:
 
 
 def _route_path(request: Request) -> str:
-    """Return the trusted route template without logging attacker-chosen paths."""
+    """Return the trusted route template without logging attacker-chosen paths.
+
+    Args:
+        request:
+            Request after route matching has been attempted.
+
+    Returns:
+        The registered route template, or "unmatched" when none is available.
+    """
     route = request.scope.get("route")
     path = getattr(route, "path", None)
     return path if isinstance(path, str) else "unmatched"

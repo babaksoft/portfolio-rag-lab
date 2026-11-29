@@ -79,7 +79,15 @@ class DbCorpusBudget:
 
 
 def _to_ledger_units(cost_usd: Decimal) -> int:
-    """Convert dollars to the stored integer scale, rounding up if needed."""
+    """Convert dollars to the stored integer scale, rounding up if needed.
+
+    Args:
+        cost_usd:
+            Cost in US dollars.
+
+    Returns:
+        Cost in billionths of a US dollar, rounded up to an integer.
+    """
     return int(
         (cost_usd * _LEDGER_UNITS_PER_USD).to_integral_value(rounding=ROUND_CEILING)
     )
