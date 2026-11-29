@@ -74,12 +74,14 @@ class JsonLogFormatter(logging.Formatter):
             "logger": record.name,
             "event": getattr(record, "event", "unclassified_log"),
         }
+
         for name in _SAFE_CONTEXT_FIELDS:
             if name in _STANDARD_RECORD_FIELDS or name == "event":
                 continue
             value = getattr(record, name, None)
             if value is not None:
                 fields[name] = value
+
         return json.dumps(fields, separators=(",", ":"), sort_keys=True)
 
 

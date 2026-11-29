@@ -88,7 +88,7 @@ def test_api_client_rejects_invalid_backend_contract() -> None:
 @pytest.mark.parametrize(
     ("status", "code", "message"),
     [
-        (401, "authentication_required", "Sign out, then sign in again"),
+        (401, "authentication_required", "Please sign out, then sign in again"),
         (403, "access_denied", "not authorized as a reviewer"),
         (500, "backend_error", "Please try again"),
     ],

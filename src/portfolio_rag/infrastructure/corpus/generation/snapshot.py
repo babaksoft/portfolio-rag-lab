@@ -62,7 +62,7 @@ class SummaryUnit(BaseModel):
     )
 
     @model_validator(mode="after")
-    def _validate_source(self) -> Self:
+    def validate_unit(self) -> Self:
         """Validate the public pin and unambiguous literal Git paths.
 
         Returns:
