@@ -28,12 +28,94 @@ from portfolio_rag.infrastructure.providers.embeddings import OpenAIEmbedder
 _ROOT = Path(__file__).resolve().parents[1]
 
 
-async def _run(args: argparse.Namespace) -> None:
+def _arg_parser() -> argparse.ArgumentParser:
+    """Define the build, query, and activation commands.
+
+    Returns:
+        Parser for retrieval index operations.
+    """
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    build = commands.add_parser(
+        "build",
+        help="Build or reuse a complete candidate.",
+        description="Build a retrieval index for an approved corpus, or reuse the matching complete index.",
+    )
+    build.add_argument(
+        "corpus_dir",
+        type=Path,
+        metavar="corpus-dir",
+        help="Directory containing the approved corpus.",
+    )
+    query = commands.add_parser(
+        "query",
+        help="Rank evidence from a candidate or the active index.",
+        description="Rank corpus evidence for a question and print the results as JSON.",
+    )
+    query.add_argument("question", help="Question to rank evidence for.")
+    query.add_argument(
+        "--index-id",
+        metavar="index-id",
+        help="Query a specific complete index (default: active index).",
+    )
+    query.add_argument(
+        "--top-k",
+        type=_parse_top_k,
+        default=DEFAULT_TOP_K,
+        metavar=f"1..{MAX_TOP_K}",
+        help="Maximum number of evidence results (default: %(default)s).",
+    )
+    activate = commands.add_parser(
+        "activate",
+        help="Switch to a verified complete index.",
+        description="Make a complete index active for subsequent queries and print its activation timestamp.",
+    )
+    activate.add_argument(
+        "index_id", metavar="index-id", help="ID of the complete index to activate."
+    )
+    return parser
+
+
+def _parse_top_k(value: str) -> int:
+    """Parse the requested evidence limit.
+
+    Args:
+        value:
+            Raw value supplied for --top-k.
+
+    Returns:
+        Evidence limit within the supported range.
+
+    Raises:
+        argparse.ArgumentTypeError:
+            The value is not an integer in the supported range.
+    """
+    message = f"expected an integer from 1 to {MAX_TOP_K}"
+    try:
+        top_k = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(message) from None
+    if not 1 <= top_k <= MAX_TOP_K:
+        raise argparse.ArgumentTypeError(message)
+    return top_k
+
+
+async def _run(arguments: argparse.Namespace) -> None:
     """Run the selected command and print one JSON result.
 
     Args:
-        args:
+        arguments:
             Parsed command and its arguments.
+
+    Raises:
+        OSError:
+            A local input cannot be accessed.
+        ValueError:
+            Settings, arguments, or corpus artifacts are invalid.
+        OpenAIError:
+            An embedding request fails.
+        SQLAlchemyError:
+            A database operation fails.
     """
     settings = ApiSettings()
     database = Database(
@@ -42,14 +124,14 @@ async def _run(args: argparse.Namespace) -> None:
     )
     try:
         repository = DbRetrievalRepository(database.sessions)
-        if args.command == "activate":
+        if arguments.command == "activate":
             activated_at = await ActivateRetrievalIndexService(repository).execute(
-                args.index_id
+                arguments.index_id
             )
             print(
                 json.dumps(
                     {
-                        "index_id": args.index_id,
+                        "index_id": arguments.index_id,
                         "activated_at": activated_at.isoformat(),
                     }
                 )
@@ -57,15 +139,15 @@ async def _run(args: argparse.Namespace) -> None:
             return
 
         embedder = OpenAIEmbedder(load_openai_key(_ROOT / ".env"))
-        if args.command == "build":
-            corpus = load_corpus(args.corpus_directory)
+        if arguments.command == "build":
+            corpus = load_corpus(arguments.corpus_dir)
             index = await BuildRetrievalIndexService(repository, embedder).execute(
                 corpus.version, CHUNKING_REVISION, prepare_chunks(corpus)
             )
             print(json.dumps({"index_id": index.index_id, **index.model_dump()}))
         else:
             result = await RetrieveEvidenceService(repository, embedder).execute(
-                args.question, index_id=args.index_id, top_k=args.top_k
+                arguments.question, index_id=arguments.index_id, top_k=arguments.top_k
             )
             print(
                 json.dumps({"index_id": result.index.index_id, **result.model_dump()})
@@ -75,30 +157,23 @@ async def _run(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    """Parse index operations and report failures without connection details."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
-    build = commands.add_parser("build", help="Build or reuse a complete candidate.")
-    build.add_argument("corpus_directory", type=Path)
-    query = commands.add_parser(
-        "query", help="Rank evidence from a candidate or the active index."
-    )
-    query.add_argument("question")
-    query.add_argument("--index-id", help="Query a specific complete candidate.")
-    query.add_argument(
-        "--top-k", type=int, default=DEFAULT_TOP_K, metavar=f"1..{MAX_TOP_K}"
-    )
-    activate = commands.add_parser(
-        "activate", help="Switch to a verified complete index."
-    )
-    activate.add_argument("index_id")
+    """Parse index operations and report failures without connection details.
 
-    args = parser.parse_args()
+    Raises:
+        SystemExit:
+            Help was requested, argument parsing failed, or the operation failed.
+    """
+    parser = _arg_parser()
+    arguments = parser.parse_args()
     configure_structured_logging(service="portfolio-rag-index")
+
     try:
-        asyncio.run(_run(args))
+        asyncio.run(_run(arguments))
     except (OSError, ValueError, OpenAIError, SQLAlchemyError) as exc:
-        parser.exit(1, f"{args.command} failed ({type(exc).__name__}).\n")
+        parser.exit(
+            1,
+            f"{parser.prog}: error: {arguments.command} failed ({type(exc).__name__}).\n",
+        )
 
 
 if __name__ == "__main__":
