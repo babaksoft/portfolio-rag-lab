@@ -13,6 +13,7 @@ from portfolio_rag import (
     current_correlation_id,
     reset_correlation_id,
 )
+from portfolio_rag.domain import IdentityStoreUnavailableError
 
 CORRELATION_HEADER = "X-Correlation-ID"
 MAX_CORRELATION_ID_LENGTH = 64
@@ -50,13 +51,17 @@ async def propagate_correlation_id(
     try:
         try:
             response = await call_next(request)
-        except Exception:
+        except Exception as error:
             logger.error(
                 "request_failed",
                 extra={
                     "event": "request_failed",
                     "correlation_id": correlation_id,
-                    "error_code": "internal_error",
+                    "error_code": (
+                        "identity_store_unavailable"
+                        if isinstance(error, IdentityStoreUnavailableError)
+                        else "internal_error"
+                    ),
                     "outcome": "failure",
                 },
             )
@@ -72,13 +77,17 @@ async def propagate_correlation_id(
         reset_correlation_id(token)
 
     response.headers[CORRELATION_HEADER] = correlation_id
+    path = _route_path(request)
+    if path in {"/health/live", "/health/ready"} and 200 <= response.status_code < 300:
+        return response
+
     logger.info(
         "request_completed",
         extra={
             "event": "request_completed",
             "correlation_id": correlation_id,
             "http_method": request.method,
-            "http_path": _route_path(request),
+            "http_path": path,
             "http_status": response.status_code,
             "duration_ms": round((perf_counter() - started_at) * 1000, 2),
             "outcome": "success" if response.status_code < 400 else "failure",

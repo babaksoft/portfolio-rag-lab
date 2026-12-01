@@ -1,12 +1,36 @@
 """Application ports and failures for verified identity resolution."""
 
-from typing import Protocol
+from typing import Literal, Protocol
 
 from portfolio_rag.domain import AuthenticatedPrincipal, Identity
 
 
 class AuthenticationError(Exception):
     """Credentials are absent, invalid, expired, or internally inconsistent."""
+
+
+class SigningKeyError(AuthenticationError):
+    """The verifier could not obtain usable signing key material.
+
+    Attributes:
+        error_code:
+            Safe category for the signing key lookup failure.
+    """
+
+    error_code: Literal["signing_key_fetch_failed", "signing_key_response_invalid"]
+
+    def __init__(
+        self,
+        error_code: Literal["signing_key_fetch_failed", "signing_key_response_invalid"],
+    ) -> None:
+        """Create a failure with a bounded diagnostic category.
+
+        Args:
+            error_code:
+                Category describing the fetch or response failure.
+        """
+        super().__init__("Signing key verification is unavailable.")
+        self.error_code = error_code
 
 
 class AuthorizationError(Exception):
@@ -33,6 +57,8 @@ class IdentityVerifier(Protocol):
         Raises:
             AuthenticationError:
                 Credentials cannot be verified.
+            SigningKeyError:
+                Signing key material could not be fetched or parsed.
             AuthorizationError:
                 The verified principal lacks application access.
         """
@@ -51,5 +77,9 @@ class IdentityResolver(Protocol):
 
         Returns:
             The persistent identity associated with that subject.
+
+        Raises:
+            IdentityStoreUnavailableError:
+                The backing store could not complete the lookup.
         """
         ...

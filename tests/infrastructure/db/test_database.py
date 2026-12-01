@@ -1,10 +1,12 @@
 """Exercise database readiness and identity persistence against PostgreSQL."""
 
 import os
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from portfolio_rag.application.services import ResolveIdentityService
 from portfolio_rag.domain import AuthenticatedPrincipal
@@ -15,6 +17,43 @@ from portfolio_rag.infrastructure.db import (
 )
 
 TEST_DATABASE_URL_VARIABLE = "PORTFOLIO_RAG_TEST_DATABASE_URL"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_database_probe_logs_failure_and_recovery_transitions(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Verify that consecutive failed probes share one warning per outage.
+
+    Args:
+        caplog:
+            Fixture used to capture probe events.
+    """
+    caplog.set_level("INFO", logger="portfolio_rag.infrastructure.db.database")
+    connection = MagicMock()
+    connection.__aenter__.return_value.execute = AsyncMock()
+    database = Database(
+        "postgresql+asyncpg://test:test@localhost/test", connection_timeout_seconds=1.0
+    )
+
+    try:
+        with patch.object(
+            AsyncEngine,
+            "connect",
+            side_effect=[TimeoutError(), TimeoutError(), connection, connection],
+        ):
+            assert not await database.is_ready()
+            assert not await database.is_ready()
+            assert await database.is_ready()
+            assert await database.is_ready()
+    finally:
+        await database.dispose()
+
+    assert [getattr(record, "event", None) for record in caplog.records] == [
+        "dependency_unavailable",
+        "database_readiness_recovered",
+    ]
 
 
 @pytest.mark.integration

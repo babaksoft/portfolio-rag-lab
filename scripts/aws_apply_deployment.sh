@@ -28,17 +28,24 @@ previous_task_definition=$(aws ecs describe-services \
 
 rollback() {
   echo "Deployment failed; restoring $previous_task_definition." >&2
-  aws ecs update-service \
+  if ! aws ecs update-service \
     --region "$aws_region" \
     --cluster "$cluster" \
     --service "$service" \
     --task-definition "$previous_task_definition" \
     --query 'service.taskDefinition' \
-    --output text >&2
-  aws ecs wait services-stable \
+    --output text >&2; then
+    echo "Rollback failed while restoring $previous_task_definition." >&2
+    return 1
+  fi
+  if ! aws ecs wait services-stable \
     --region "$aws_region" \
     --cluster "$cluster" \
-    --services "$service"
+    --services "$service"; then
+    echo "Rollback failed while waiting for $service to stabilize." >&2
+    return 1
+  fi
+  echo "Rollback completed; $service is stable on $previous_task_definition." >&2
 }
 
 if ! terraform -chdir="$terraform_root" apply -input=false "$saved_plan"; then

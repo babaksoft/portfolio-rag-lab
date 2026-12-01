@@ -12,9 +12,14 @@ from portfolio_rag.application import (
     AuthorizationError,
     IdentityResolver,
     IdentityVerifier,
+    SigningKeyError,
 )
 from portfolio_rag.composition import create_app
-from portfolio_rag.domain import AuthenticatedPrincipal, Identity
+from portfolio_rag.domain import (
+    AuthenticatedPrincipal,
+    Identity,
+    IdentityStoreUnavailableError,
+)
 
 pytestmark = [pytest.mark.anyio, pytest.mark.parametrize("anyio_backend", ["asyncio"])]
 
@@ -286,7 +291,7 @@ async def test_protected_message_resolves_verified_internal_identity(
 
     Args:
         capsys:
-            Fixture used to read authentication and resolution logs.
+            Fixture used to read request logs.
     """
     verifier = _IdentityVerifier()
     resolver = _IdentityResolver()
@@ -310,40 +315,131 @@ async def test_protected_message_resolves_verified_internal_identity(
     assert resolver.principal is not None
     assert resolver.principal.external_subject == "stable-subject"
     records = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
-    for event in ("authentication_verified", "identity_resolved"):
-        record = next(item for item in records if item["event"] == event)
-        assert record["correlation_id"] == "authenticated-correlation"
+    correlated_events = [
+        item["event"]
+        for item in records
+        if item.get("correlation_id") == "authenticated-correlation"
+    ]
+    assert correlated_events == ["request_completed"]
 
 
-async def test_invalid_or_unauthorized_credentials_fail_safely() -> None:
-    """Verify distinct authentication and authorization statuses with safe bodies."""
-    for failure, expected_status in (
-        (AuthenticationError("forged"), 401),
-        (AuthorizationError("not a reviewer"), 403),
-    ):
-        verifier = _IdentityVerifier(failure)
-        async with _api_client(
-            settings=_authenticated_settings(),
-            identity_verifier=verifier,
-            identity_resolver=_IdentityResolver(),
-        ) as client:
-            response = await client.post(
-                "/v1/messages",
-                json={"message": "Hello"},
-                headers={
-                    "X-Amzn-Oidc-Data": "signed-edge-assertion",
-                    "X-Amzn-Oidc-AccessToken": "signed-access-token",
-                },
-            )
+@pytest.mark.parametrize(
+    ("failure", "expected_status", "log_error_code"),
+    [
+        (AuthenticationError("forged"), 401, "invalid_authentication"),
+        (AuthorizationError("not a reviewer"), 403, "access_denied"),
+        (SigningKeyError("signing_key_fetch_failed"), 401, "signing_key_fetch_failed"),
+    ],
+)
+async def test_invalid_or_unauthorized_credentials_fail_safely(
+    failure: Exception,
+    expected_status: int,
+    log_error_code: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify that the API records safe categories and returns safe responses.
 
-        assert response.status_code == expected_status
-        assert verifier.credentials == ("signed-edge-assertion", "signed-access-token")
-        assert "forged" not in response.text
-        assert "not a reviewer" not in response.text
+    Args:
+        failure:
+            Verification failure injected by the fake verifier.
+        expected_status:
+            Expected HTTP status.
+        log_error_code:
+            Expected operational category in the correlated warning.
+        capsys:
+            Fixture used to read structured authentication logs.
+    """
+    verifier = _IdentityVerifier(failure)
+    async with _api_client(
+        settings=_authenticated_settings(),
+        identity_verifier=verifier,
+        identity_resolver=_IdentityResolver(),
+    ) as client:
+        response = await client.post(
+            "/v1/messages",
+            json={"message": "Hello"},
+            headers={
+                "X-Correlation-ID": "auth-failure-correlation",
+                "X-Amzn-Oidc-Data": "signed-edge-assertion",
+                "X-Amzn-Oidc-AccessToken": "signed-access-token",
+            },
+        )
+
+    assert response.status_code == expected_status
+    assert verifier.credentials == ("signed-edge-assertion", "signed-access-token")
+    assert str(failure) not in response.text
+    logs = capsys.readouterr().err
+    assert str(failure) not in logs
+    records = [json.loads(line) for line in logs.splitlines()]
+    (warning,) = [record for record in records if record["level"] == "warning"]
+    assert warning["correlation_id"] == "auth-failure-correlation"
+    assert warning["error_code"] == log_error_code
+
+
+async def test_invalid_startup_configuration_omits_input(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify that invalid environment values stay out of startup diagnostics.
+
+    Args:
+        monkeypatch:
+            Fixture used to inject a synthetic invalid setting.
+        capsys:
+            Fixture used to read the structured startup log.
+    """
+    monkeypatch.setenv(
+        "PORTFOLIO_RAG_API_AUTHENTICATION_MODE", "synthetic-private-input"
+    )
+
+    with pytest.raises(ValueError, match="API configuration is invalid") as captured:
+        create_app()
+
+    logs = capsys.readouterr().err
+    assert captured.value.__suppress_context__
+    assert "synthetic-private-input" not in str(captured.value)
+    assert "synthetic-private-input" not in logs
+    record = json.loads(logs)
+    assert record["event"] == "configuration_invalid"
+    assert record["service"] == "portfolio-rag-api"
+
+
+@pytest.mark.parametrize(("database_ready", "status"), [(True, 200), (False, 503)])
+async def test_request_summary_omits_successful_health_checks(
+    database_ready: bool, status: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify that health responses retain correlation when logging is skipped.
+
+    Args:
+        database_ready:
+            State returned by the fake database probe.
+        status:
+            Expected status of the readiness response.
+        capsys:
+            Fixture used to read request logs.
+    """
+    async with _api_client(database_ready=database_ready) as client:
+        response = await client.get(
+            "/health/ready", headers={"X-Correlation-ID": "health-correlation"}
+        )
+
+    assert response.status_code == status
+    assert response.headers["X-Correlation-ID"] == "health-correlation"
+    records = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
+    summaries = [record for record in records if record["event"] == "request_completed"]
+    assert len(summaries) == (0 if database_ready else 1)
 
 
 class _FailingIdentityResolver:
     """Simulate a backend identity lookup failure with a private diagnostic."""
+
+    def __init__(self, failure: Exception) -> None:
+        """Store the exception to simulate.
+
+        Args:
+            failure:
+                Exception to raise during identity resolution.
+        """
+        self._failure = failure
 
     async def execute(self, principal: AuthenticatedPrincipal) -> Identity:
         """Raise the simulated database error for any principal.
@@ -353,20 +449,41 @@ class _FailingIdentityResolver:
                 Principal passed to the failing resolver and discarded.
 
         Raises:
-            RuntimeError:
-                Always raised to simulate a private database failure.
+            Exception:
+                The configured simulated failure.
         """
         del principal
-        raise RuntimeError("database password must stay private")
+        raise self._failure
 
 
-async def test_unexpected_failure_returns_bounded_correlated_error() -> None:
-    """Verify that resolver failure yields a generic, correlated server error."""
+@pytest.mark.parametrize(
+    ("failure", "error_code"),
+    [
+        (RuntimeError("synthetic private detail"), "internal_error"),
+        (
+            IdentityStoreUnavailableError("synthetic private detail"),
+            "identity_store_unavailable",
+        ),
+    ],
+)
+async def test_identity_failures_return_bounded_correlated_error(
+    failure: Exception, error_code: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify safe operational categories for known and unexpected failures.
+
+    Args:
+        failure:
+            Error raised by the fake resolver.
+        error_code:
+            Expected category in the request failure log.
+        capsys:
+            Fixture used to read structured failure logs.
+    """
     verifier = _IdentityVerifier()
     async with _api_client(
         settings=_authenticated_settings(),
         identity_verifier=verifier,
-        identity_resolver=_FailingIdentityResolver(),
+        identity_resolver=_FailingIdentityResolver(failure),
         raise_app_exceptions=False,
     ) as client:
         response = await client.post(
@@ -386,7 +503,12 @@ async def test_unexpected_failure_returns_bounded_correlated_error() -> None:
         "message": "The request could not be completed.",
         "correlation_id": "failure-correlation",
     }
-    assert "database password" not in response.text
+    logs = capsys.readouterr().err
+    assert str(failure) not in logs
+    records = [json.loads(line) for line in logs.splitlines()]
+    (record,) = [item for item in records if item["event"] == "request_failed"]
+    assert record["correlation_id"] == "failure-correlation"
+    assert record["error_code"] == error_code
 
 
 async def test_logout_expires_alb_cookie_shards_and_uses_cognito() -> None:

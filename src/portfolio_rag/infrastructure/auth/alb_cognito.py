@@ -1,19 +1,55 @@
 """Verification for ALB identity assertions and Cognito access tokens."""
 
-import logging
 import re
 import time
 from typing import cast
 
 import httpx
 import jwt
+from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePublicKey
 from jwt import InvalidTokenError, PyJWK
+from jwt.exceptions import InvalidKeyError, PyJWKError
 
-from portfolio_rag.application import AuthenticationError, AuthorizationError
+from portfolio_rag.application import (
+    AuthenticationError,
+    AuthorizationError,
+    SigningKeyError,
+)
 from portfolio_rag.domain import AuthenticatedPrincipal
 
 _ALB_KEY_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}")
-logger = logging.getLogger(__name__)
+
+
+def _parse_cognito_keys(response: httpx.Response) -> dict[str, PyJWK]:
+    """Parse a successful Cognito key response before updating the key cache.
+
+    Args:
+        response:
+            HTTP response carrying the Cognito key set.
+
+    Returns:
+        Parsed keys indexed by their identifiers.
+
+    Raises:
+        SigningKeyError:
+            The response does not contain a usable key set.
+    """
+    try:
+        document = response.json()
+        if not isinstance(document, dict) or not isinstance(document.get("keys"), list):
+            raise SigningKeyError("signing_key_response_invalid")
+
+        keys: dict[str, PyJWK] = {}
+        for raw_key in document["keys"]:
+            if isinstance(raw_key, dict):
+                parsed_key = PyJWK.from_dict(raw_key)
+                if parsed_key.key_id is not None:
+                    keys[parsed_key.key_id] = parsed_key
+    except (InvalidKeyError, KeyError, PyJWKError, TypeError, ValueError) as error:
+        raise SigningKeyError("signing_key_response_invalid") from error
+    if not keys:
+        raise SigningKeyError("signing_key_response_invalid")
+    return keys
 
 
 class AlbCognitoIdentityVerifier:
@@ -51,7 +87,7 @@ class AlbCognitoIdentityVerifier:
         self._issuer = f"https://cognito-idp.{region}.amazonaws.com/{user_pool_id}"
         self._alb_key_base_url = f"https://public-keys.auth.elb.{region}.amazonaws.com"
         self._transport = transport
-        self._alb_keys: dict[str, str] = {}
+        self._alb_keys: dict[str, EllipticCurvePublicKey] = {}
         self._cognito_keys: dict[str, PyJWK] = {}
 
     async def verify(
@@ -71,6 +107,8 @@ class AlbCognitoIdentityVerifier:
         Raises:
             AuthenticationError:
                 If either credential fails cryptographic or semantic validation.
+            SigningKeyError:
+                If trusted key material cannot be fetched or parsed.
             AuthorizationError:
                 If the verified access token lacks the required Cognito group.
         """
@@ -113,14 +151,11 @@ class AlbCognitoIdentityVerifier:
                 ),
             )
             self._validate_access_claims(access_claims)
-        except (
-            InvalidTokenError,
-            KeyError,
-            TypeError,
-            ValueError,
-            httpx.HTTPError,
-        ) as error:
-            logger.warning("Credential validation failed: %s", type(error).__name__)
+        except httpx.HTTPError as error:
+            raise SigningKeyError("signing_key_fetch_failed") from error
+        except InvalidKeyError as error:
+            raise SigningKeyError("signing_key_response_invalid") from error
+        except (InvalidTokenError, KeyError, TypeError, ValueError) as error:
             raise AuthenticationError("Credentials could not be verified.") from error
 
         assertion_subject = self._required_string(assertion_claims, "sub")
@@ -191,7 +226,7 @@ class AlbCognitoIdentityVerifier:
         if claims.get("client_id") != self._client_id:
             raise AuthenticationError("Unexpected access-token client.")
 
-    async def _get_alb_key(self, key_id: str) -> str:
+    async def _get_alb_key(self, key_id: str) -> EllipticCurvePublicKey:
         """Return a cached ALB public key from the fixed regional endpoint.
 
         Args:
@@ -199,19 +234,32 @@ class AlbCognitoIdentityVerifier:
                 Validated ALB signing key identifier.
 
         Returns:
-            Public key text returned by the regional ALB key service.
+            Verification key parsed from the regional ALB key response.
 
         Raises:
+            AuthenticationError:
+                The ALB signing key identifier is unknown.
+            SigningKeyError:
+                The ALB response does not contain a usable key.
             httpx.HTTPError:
-                Fetching the key fails or the service returns an error status.
+                Fetching a key fails or the service returns another error status.
         """
         if key_id not in self._alb_keys:
             async with httpx.AsyncClient(
                 transport=self._transport, timeout=3.0
             ) as client:
                 response = await client.get(f"{self._alb_key_base_url}/{key_id}")
+                if response.status_code == 404:
+                    raise AuthenticationError("The ALB signing key is unknown.")
                 response.raise_for_status()
-            self._alb_keys[key_id] = response.text
+            try:
+                algorithm = jwt.get_algorithm_by_name("ES256")
+                key: object = algorithm.prepare_key(response.text)
+            except (InvalidKeyError, TypeError, ValueError) as error:
+                raise SigningKeyError("signing_key_response_invalid") from error
+            if not isinstance(key, EllipticCurvePublicKey):
+                raise SigningKeyError("signing_key_response_invalid")
+            self._alb_keys[key_id] = key
         return self._alb_keys[key_id]
 
     async def _get_cognito_key(self, key_id: str) -> PyJWK:
@@ -227,7 +275,7 @@ class AlbCognitoIdentityVerifier:
         Raises:
             AuthenticationError:
                 The key ID is absent after refreshing the cache.
-            ValueError:
+            SigningKeyError:
                 The key set is malformed or cannot be decoded.
             httpx.HTTPError:
                 Fetching the key set fails or returns an error status.
@@ -238,16 +286,7 @@ class AlbCognitoIdentityVerifier:
             ) as client:
                 response = await client.get(f"{self._issuer}/.well-known/jwks.json")
                 response.raise_for_status()
-            document = response.json()
-            if not isinstance(document, dict) or not isinstance(
-                document.get("keys"), list
-            ):
-                raise ValueError("Cognito returned an invalid JWKS document.")
-            for raw_key in document["keys"]:
-                if isinstance(raw_key, dict):
-                    parsed_key = PyJWK.from_dict(raw_key)
-                    if parsed_key.key_id is not None:
-                        self._cognito_keys[parsed_key.key_id] = parsed_key
+            self._cognito_keys.update(_parse_cognito_keys(response))
         try:
             return self._cognito_keys[key_id]
         except KeyError as error:

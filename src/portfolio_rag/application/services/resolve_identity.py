@@ -24,5 +24,9 @@ class ResolveIdentityService:
 
         Returns:
             The internal identity resolved by the repository.
+
+        Raises:
+            IdentityStoreUnavailableError:
+                The identity store was unavailable.
         """
         return await self._repository.resolve(principal)

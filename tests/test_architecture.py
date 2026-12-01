@@ -18,6 +18,7 @@ APPLICATION_CONTRACTS = (
     "portfolio_rag.application.AuthorizationError",
     "portfolio_rag.application.IdentityResolver",
     "portfolio_rag.application.IdentityVerifier",
+    "portfolio_rag.application.SigningKeyError",
     "portfolio_rag.application.EMBEDDING_DIMENSIONS",
     "portfolio_rag.application.EvidenceChunk",
     "portfolio_rag.application.IndexSpecification",
@@ -31,6 +32,7 @@ HTTP_DOMAIN_TYPES = (
     "portfolio_rag.domain.identity",
     "portfolio_rag.domain.AuthenticatedPrincipal",
     "portfolio_rag.domain.Identity",
+    "portfolio_rag.domain.IdentityStoreUnavailableError",
 )
 LOGGING_HELPER = (
     "portfolio_rag.observability",

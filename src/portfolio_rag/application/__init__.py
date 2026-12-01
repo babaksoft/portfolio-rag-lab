@@ -5,6 +5,7 @@ from portfolio_rag.application.identity import (
     AuthorizationError,
     IdentityResolver,
     IdentityVerifier,
+    SigningKeyError,
 )
 from portfolio_rag.application.retrieval import (
     DEFAULT_TOP_K,
@@ -32,4 +33,5 @@ __all__ = [
     "RankedEvidence",
     "RetrievalRepository",
     "RetrievalResult",
+    "SigningKeyError",
 ]
