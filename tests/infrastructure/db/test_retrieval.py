@@ -1,7 +1,6 @@
 """Verify versioned index lifecycle and ranking in migrated PostgreSQL."""
 
 import asyncio
-import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -21,7 +20,6 @@ from portfolio_rag.infrastructure.corpus.indexing import (
 )
 from portfolio_rag.infrastructure.db import Database, DbRetrievalRepository
 
-_TEST_DATABASE_URL = "PORTFOLIO_RAG_TEST_DATABASE_URL"
 _SEED = Path(__file__).resolve().parents[3] / "data" / "portfolio" / "seed-v1"
 
 
@@ -82,16 +80,18 @@ def _embedding(coordinate: int) -> list[float]:
 @pytest.mark.integration
 @pytest.mark.anyio
 @pytest.mark.parametrize("anyio_backend", ["asyncio"])
-async def test_build_rank_activate_and_recover() -> None:
-    """Verify candidate queries, ties, concurrent reuse, and failed write rollback."""
-    database_url = os.getenv(_TEST_DATABASE_URL)
-    if database_url is None:
-        pytest.skip(f"{_TEST_DATABASE_URL} is not configured")
+async def test_build_rank_activate_and_recover(integration_database_url: str) -> None:
+    """Verify candidate queries, ties, concurrent reuse, and failed write rollback.
+
+    Args:
+        integration_database_url:
+            URL of the dedicated migrated integration database.
+    """
     corpus = load_corpus(_SEED / "corpus")
     chunks = prepare_chunks(corpus)
     revision = f"{CHUNKING_REVISION}-{uuid4()}"
     embedder = _SeedEmbedder()
-    database = Database(database_url, connection_timeout_seconds=2.0)
+    database = Database(integration_database_url, connection_timeout_seconds=2.0)
     repository = DbRetrievalRepository(database.sessions)
     build = BuildRetrievalIndexService(repository, embedder)
     retrieve = RetrieveEvidenceService(repository, embedder)
