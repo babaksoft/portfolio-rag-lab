@@ -1,0 +1,244 @@
+"""Framework-neutral indexing and retrieval contracts."""
+
+from datetime import datetime
+from hashlib import sha256
+from math import isfinite
+from typing import Final, Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from portfolio_rag.validation import SHA256_HEX_PATTERN
+
+EMBEDDING_DIMENSIONS: Final = 1536
+DEFAULT_TOP_K = 5
+MAX_TOP_K = 100
+
+
+class IndexSpecification(BaseModel):
+    """Inputs that identify a reproducible index build.
+
+    Attributes:
+        corpus_version:
+            Hash of the validated manifest and its document digests.
+        chunking_revision:
+            Version of the chunk boundaries and embedding text construction.
+        embedding_model:
+            Provider-qualified model ID for both documents and queries.
+        embedding_dimensions:
+            Number of elements in each stored and query vector.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    corpus_version: str = Field(
+        pattern=SHA256_HEX_PATTERN, description="SHA-256 hash of the corpus manifest."
+    )
+    chunking_revision: str = Field(
+        min_length=1, description="Versioned chunking strategy used by this build."
+    )
+    embedding_model: str = Field(
+        min_length=1,
+        description="Provider-qualified embedding model used by this build.",
+    )
+    embedding_dimensions: Literal[1536] = Field(
+        default=EMBEDDING_DIMENSIONS, description="Vector length in elements."
+    )
+
+    @property
+    def index_id(self) -> str:
+        """Identify the build by its serialized specification.
+
+        Returns:
+            Lowercase SHA-256 digest of the build specification.
+        """
+        return sha256(self.model_dump_json().encode("utf-8")).hexdigest()
+
+
+class EvidenceChunk(BaseModel):
+    """A contiguous excerpt from a verified corpus artifact.
+
+    Attributes:
+        source_id:
+            Stable manifest identifier and basename of the Markdown document.
+        origin_url:
+            Commit-pinned public provenance URL from the corpus manifest.
+        start_line:
+            One-based first line in the artifact Markdown.
+        end_line:
+            One-based last line in the artifact Markdown, inclusive.
+        text:
+            Verbatim excerpt within the line range.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    source_id: str = Field(description="Stable manifest ID of the Markdown document.")
+    origin_url: str = Field(description="Commit-pinned HTTPS origin of the source.")
+    start_line: int = Field(
+        ge=1, description="First artifact Markdown line, one-based."
+    )
+    end_line: int = Field(ge=1, description="Last artifact Markdown line, inclusive.")
+    text: str = Field(min_length=1, description="Verbatim text in the cited range.")
+
+
+class RankedEvidence(BaseModel):
+    """Evidence and its exact cosine distance to the query.
+
+    Attributes:
+        chunk:
+            Retrieved excerpt and its source location.
+        distance:
+            Cosine distance, with smaller values ranking first.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    chunk: EvidenceChunk = Field(description="Retrieved excerpt and its location.")
+    distance: float = Field(description="Unitless cosine distance to the query vector.")
+
+
+class RetrievalResult(BaseModel):
+    """Ranked evidence tied to the build used for the query.
+
+    Attributes:
+        index:
+            Specification whose hash identifies the selected index.
+        evidence:
+            Retrieved excerpts in rank order.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    index: IndexSpecification = Field(description="Build identity and configuration.")
+    evidence: tuple[RankedEvidence, ...] = Field(
+        description="Nearest excerpts in order."
+    )
+
+
+class Embedder(Protocol):
+    """Produce document and query vectors in a single embedding space.
+
+    Attributes:
+        model_id:
+            Provider-qualified model identifier.
+    """
+
+    @property
+    def model_id(self) -> str:
+        """Identify the model used for both embedding paths.
+
+        Returns:
+            Provider-qualified model identifier.
+        """
+        ...
+
+    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        """Embed the supplied texts in input order.
+
+        Args:
+            texts:
+                Prepared document texts.
+
+        Returns:
+            One vector per text in input order.
+        """
+        ...
+
+    async def embed_query(self, query: str) -> list[float]:
+        """Embed a retrieval query.
+
+        Args:
+            query:
+                Nonblank question to embed.
+
+        Returns:
+            A vector in the same space as the document embeddings.
+        """
+        ...
+
+
+class RetrievalRepository(Protocol):
+    """Store complete indexes and query their evidence."""
+
+    async def find_index(self, index_id: str | None) -> IndexSpecification | None:
+        """Resolve a specific index or the active index.
+
+        Args:
+            index_id:
+                Requested build identifier, or None for the active pointer.
+
+        Returns:
+            The matching build specification, if any.
+        """
+        ...
+
+    async def save(
+        self,
+        index: IndexSpecification,
+        chunks: list[EvidenceChunk],
+        vectors: list[list[float]],
+    ) -> None:
+        """Publish a complete build unless the same build already exists.
+
+        Args:
+            index:
+                Build configuration and corpus identity.
+            chunks:
+                Evidence in the same order as the vectors.
+            vectors:
+                Document embeddings.
+        """
+        ...
+
+    async def activate(self, index_id: str) -> datetime:
+        """Point active retrieval at a complete build.
+
+        Args:
+            index_id:
+                Identifier of the build to serve.
+
+        Returns:
+            Activation time in UTC.
+
+        Raises:
+            ValueError:
+                The requested build does not exist.
+        """
+        ...
+
+    async def rank(
+        self, index_id: str, vector: list[float], top_k: int
+    ) -> tuple[RankedEvidence, ...]:
+        """Rank chunks from one complete build by cosine distance.
+
+        Args:
+            index_id:
+                Identifier of the selected build.
+            vector:
+                Query vector in that build's embedding space.
+            top_k:
+                Maximum number of chunks to return.
+
+        Returns:
+            The nearest evidence in rank order.
+        """
+        ...
+
+
+def validate_embedding(vector: list[float]) -> None:
+    """Check that a vector can be stored and ranked by cosine distance.
+
+    Args:
+        vector:
+            Document or query embedding supplied by the provider.
+
+    Raises:
+        ValueError:
+            The vector is malformed or has no direction.
+    """
+    if (
+        len(vector) != EMBEDDING_DIMENSIONS
+        or not all(isfinite(value) for value in vector)
+        or not any(vector)
+    ):
+        raise ValueError("Embedding must be a finite, nonzero 1536-element vector")

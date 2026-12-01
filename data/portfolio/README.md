@@ -120,3 +120,53 @@ The `corpus/` subdirectory is the input to ingestion. `run.json` beside it
 records the source selections, prompt revision, requested and returned model
 IDs, reasoning settings, token usage, and corpus version. Keep the approved
 bytes for reproduction because `gpt-6.2-sol` is an alias.
+
+## Build, verify, and activate a retrieval index
+
+Start local PostgreSQL with `docker compose up -d --wait db` and apply the Alembic
+migrations with `uv run alembic upgrade head`. The index command uses the same
+database settings as Alembic. Build and query use `OPENAI_API_KEY` from the
+process environment or the checkout's ignored `.env`. Use an approved corpus
+because the command sends the prepared Markdown and query to OpenAI.
+
+```bash
+uv run --group retrieval python scripts/retrieval_index.py build \
+  data/portfolio/releases/ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d/corpus
+```
+
+Copy the returned index ID and verify a candidate against the reviewed
+`evaluation.json` beside its corpus directory.
+
+```bash
+candidate_index_id=PASTE_INDEX_ID_HERE
+uv run --group retrieval python scripts/retrieval_index.py query \
+  "How does an accepted relationship change in Characters become durable?" \
+  --index-id "$candidate_index_id"
+uv run --group retrieval python scripts/retrieval_index.py activate "$candidate_index_id"
+```
+
+Omit `--index-id` to query the active index. The query returns its index ID,
+corpus version, and ranked evidence with cosine distances. It also logs
+retrieval duration and outcome. To roll back, activate the previous index ID.
+Activation requires database access only and prints its timestamp.
+
+The build ID hashes the corpus version, chunking revision, embedding model,
+and dimensions. The build skips embedding when that ID already exists. A new
+build publishes its metadata and chunks in one PostgreSQL transaction.
+The active pointer switches only when an operator runs `activate`, so a failed
+build leaves the active index available. Completed builds remain available by ID.
+
+The baseline uses LlamaIndex Markdown heading sections with parent heading
+context for embedding. Standalone headings without body text are skipped.
+Evidence retains the exact Markdown excerpt and its one-based inclusive line
+range, together with the manifest's public origin URL. Resolve the range in
+`<source_id>.md` in the returned corpus version. The origin URL identifies
+the underlying source revision. It can point to a different file or tree.
+
+PostgreSQL stores one row per complete build in `retrieval_indexes` and one
+row per embedded excerpt in `evidence_chunks`, keyed by build, source ID,
+and starting line. `active_retrieval_index` holds the selected build and
+activation time. The baseline uses `text-embedding-3-small` with 1,536
+dimensions for both documents and queries. Exact pgvector cosine ranking
+returns five results by default, breaking equal distances by source ID and
+starting line.

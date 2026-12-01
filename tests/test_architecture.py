@@ -18,6 +18,10 @@ APPLICATION_CONTRACTS = (
     "portfolio_rag.application.AuthorizationError",
     "portfolio_rag.application.IdentityResolver",
     "portfolio_rag.application.IdentityVerifier",
+    "portfolio_rag.application.EMBEDDING_DIMENSIONS",
+    "portfolio_rag.application.EvidenceChunk",
+    "portfolio_rag.application.IndexSpecification",
+    "portfolio_rag.application.RankedEvidence",
 )
 ANSWER_VALUE = (
     "portfolio_rag.application.services.AnswerMessageResult",

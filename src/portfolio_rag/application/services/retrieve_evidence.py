@@ -1,0 +1,79 @@
+"""Embed a query and retrieve ranked evidence from one selected build."""
+
+import logging
+from time import perf_counter
+
+from portfolio_rag.application.retrieval import (
+    DEFAULT_TOP_K,
+    MAX_TOP_K,
+    Embedder,
+    RetrievalRepository,
+    RetrievalResult,
+    validate_embedding,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class RetrieveEvidenceService:
+    """Use the same embedding model to query an active or candidate index."""
+
+    def __init__(self, repository: RetrievalRepository, embedder: Embedder) -> None:
+        """Bind the index store and query embedder.
+
+        Args:
+            repository:
+                Store for complete retrieval builds.
+            embedder:
+                Provider for query vectors.
+        """
+        self._repository: RetrievalRepository = repository
+        self._embedder: Embedder = embedder
+
+    async def execute(
+        self, query: str, *, index_id: str | None = None, top_k: int = DEFAULT_TOP_K
+    ) -> RetrievalResult:
+        """Rank evidence against a specific candidate or the active index.
+
+        Args:
+            query:
+                Nonblank text to embed.
+            index_id:
+                Candidate to verify, or None to capture the active build.
+            top_k:
+                Maximum number of chunks to return.
+
+        Returns:
+            Ranked excerpts and the exact index configuration used.
+
+        Raises:
+            ValueError:
+                The request, selected index, or query embedding is invalid.
+        """
+        query = query.strip()
+        if not query or not 1 <= top_k <= MAX_TOP_K:
+            raise ValueError(f"Use a nonblank query and a top-k from 1 to {MAX_TOP_K}")
+
+        started = perf_counter()
+        outcome = "failure"
+        try:
+            index = await self._repository.find_index(index_id)
+            if index is None:
+                raise ValueError("Requested retrieval index is unavailable")
+            if index.embedding_model != self._embedder.model_id:
+                raise ValueError("Query embedder differs from the selected index model")
+
+            vector = await self._embedder.embed_query(query)
+            validate_embedding(vector)
+            evidence = await self._repository.rank(index.index_id, vector, top_k)
+            outcome = "success" if evidence else "empty"
+            return RetrievalResult(index=index, evidence=evidence)
+        finally:
+            logger.info(
+                "Retrieval finished",
+                extra={
+                    "event": "retrieval_completed",
+                    "duration_ms": round((perf_counter() - started) * 1000, 2),
+                    "outcome": outcome,
+                },
+            )
