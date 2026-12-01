@@ -9,6 +9,7 @@ from typing import cast
 from openai import OpenAI, OpenAIError
 from workflows.errors import WorkflowRuntimeError
 
+from portfolio_rag import configure_structured_logging
 from portfolio_rag.application.services import (
     PROMPT_REVISION,
     GenerateCorpusSummaryService,
@@ -39,8 +40,8 @@ _ROOT = Path(__file__).resolve().parents[1]
 _WORK = _ROOT / ".corpus-work"
 
 
-def _parser() -> argparse.ArgumentParser:
-    """Define the offline inspection, generation and promotion commands.
+def _arg_parser() -> argparse.ArgumentParser:
+    """Define the offline inspection, generation, and promotion commands.
 
     Returns:
         Parser for inspect, generate, and promote commands.
@@ -48,37 +49,70 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     inspect = commands.add_parser(
-        "inspect", help="Verify the selected Git files locally"
+        "inspect",
+        help="Verify the selected Git files locally.",
+        description="List the verified files and byte counts from each pinned Git commit.",
     )
     generate = commands.add_parser(
-        "generate", help="Stage a new candidate using OpenAI"
+        "generate",
+        help="Stage a new candidate using OpenAI.",
+        description="Send the selected sources to OpenAI and stage the candidate in .corpus-work/candidates.",
     )
     for command in (inspect, generate):
         command.add_argument(
             "--selection",
             type=Path,
+            metavar="selection-file",
             default=_ROOT / "data/portfolio/showcase-sources.json",
+            help="JSON file listing the pinned sources (default: %(default)s).",
         )
-        command.add_argument("--repositories", type=Path, default=_ROOT.parent)
-        command.add_argument("--unit", help="Select one source ID")
+        command.add_argument(
+            "--repositories",
+            type=Path,
+            metavar="parent-dir",
+            default=_ROOT.parent,
+            help="Parent directory of the local Git checkouts (default: %(default)s).",
+        )
+        command.add_argument(
+            "--unit", metavar="source-id", help="Select one source ID (default: all)."
+        )
     generate.add_argument(
-        "--model", choices=(MINI_MODEL, SOL_MODEL), default=MINI_MODEL
+        "--model",
+        choices=(MINI_MODEL, SOL_MODEL),
+        default=MINI_MODEL,
+        help="OpenAI model for generation (default: %(default)s).",
     )
     generate.add_argument(
-        "--pilot", action="store_true", help="Use the USD 2 pilot allowance"
+        "--pilot",
+        action="store_true",
+        help="Use the USD 2 pilot allowance for one source unit (default: off).",
     )
     generate.add_argument(
         "--confirm-source-review",
         action="store_true",
         required=True,
-        help="Confirm that the selected committed files were reviewed for API submission",
+        help="Confirm that the selected committed files were reviewed for API submission.",
     )
     promote = commands.add_parser(
-        "promote", help="Publish the exact reviewed corpus version"
+        "promote",
+        help="Publish the exact reviewed corpus version.",
+        description="Validate the candidate and evaluation, then publish the approved corpus version locally.",
     )
-    promote.add_argument("candidate", type=Path)
-    promote.add_argument("evaluation", type=Path)
-    promote.add_argument("--version", required=True)
+    promote.add_argument(
+        "candidate",
+        type=Path,
+        metavar="candidate-dir",
+        help="Reviewed candidate directory.",
+    )
+    promote.add_argument(
+        "evaluation", type=Path, help="JSON file with the reviewed evaluation cases."
+    )
+    promote.add_argument(
+        "--version",
+        metavar="version",
+        required=True,
+        help="Approved 64-character corpus version.",
+    )
     return parser
 
 
@@ -97,6 +131,8 @@ def _selected_units(selection: Path, source_id: str | None) -> tuple[SummaryUnit
     Raises:
         ValueError:
             The selection is invalid or no unit matches the requested identifier.
+        OSError:
+            The selection file cannot be read.
     """
     units = load_summary_units(selection)
     selected = tuple(
@@ -107,19 +143,22 @@ def _selected_units(selection: Path, source_id: str | None) -> tuple[SummaryUnit
     return selected
 
 
-async def _generate(arguments: argparse.Namespace) -> Path:
-    """Run the workflow with the fixed standard OpenAI endpoint and durable budget.
+async def _generate(arguments: argparse.Namespace) -> None:
+    """Generate and report a candidate using the standard OpenAI endpoint.
 
     Args:
         arguments:
             Parsed generation options, including selection, model, and pilot flag.
 
-    Returns:
-        Path to the staged corpus candidate.
-
     Raises:
         ValueError:
-            Generation configuration or input is invalid, or generation fails.
+            The selection, pilot configuration, credentials, or candidate is invalid.
+        OSError:
+            A local input or candidate artifact cannot be accessed.
+        OpenAIError:
+            The OpenAI client cannot be initialized.
+        WorkflowRuntimeError:
+            The generation workflow fails.
     """
     units = _selected_units(arguments.selection, arguments.unit)
     if arguments.pilot and len(units) != 1:
@@ -152,7 +191,9 @@ async def _generate(arguments: argparse.Namespace) -> Path:
                 prompt_revision=PROMPT_REVISION,
             ),
         )
-        return await workflow.execute()
+        candidate = await workflow.execute()
+
+    print(f"Candidate {load_corpus(candidate / 'corpus').version} at {candidate}")
 
 
 def _inspect(arguments: argparse.Namespace) -> None:
@@ -161,6 +202,12 @@ def _inspect(arguments: argparse.Namespace) -> None:
     Args:
         arguments:
             Parsed options identifying the selection, optional unit, and checkouts.
+
+    Raises:
+        ValueError:
+            The selection or pinned snapshot is invalid.
+        OSError:
+            The selection file or local checkout cannot be accessed.
     """
     for unit in _selected_units(arguments.selection, arguments.unit):
         print(f"{unit.source_id} {unit.commit}")
@@ -168,37 +215,57 @@ def _inspect(arguments: argparse.Namespace) -> None:
             print(f"  {path} ({len(content.encode('utf-8')):,} bytes)")
 
 
+def _promote(arguments: argparse.Namespace) -> None:
+    """Publish the reviewed candidate and report the release path.
+
+    Args:
+        arguments:
+            Parsed candidate directory, evaluation path, and approved version.
+
+    Raises:
+        ValueError:
+            The candidate, evaluation, or approved version is invalid.
+        OSError:
+            A local artifact cannot be read or the release cannot be written.
+    """
+    release = promote_candidate(
+        arguments.candidate,
+        arguments.evaluation,
+        _ROOT / "data/portfolio/releases",
+        arguments.version,
+    )
+    print(f"Approved release at {release}")
+
+
 def main() -> None:
-    """Dispatch a local corpus operation and report safe diagnostics."""
-    parser = _parser()
+    """Dispatch a local corpus operation and report safe diagnostics.
+
+    Raises:
+        SystemExit:
+            Help was requested, argument parsing failed, or the operation failed.
+    """
+    parser = _arg_parser()
     arguments = parser.parse_args()
+    configure_structured_logging(service="portfolio-rag-corpus-generation")
+
     try:
         if arguments.command == "inspect":
             _inspect(arguments)
         elif arguments.command == "generate":
-            candidate = asyncio.run(_generate(arguments))
-            print(
-                f"Candidate {load_corpus(candidate / 'corpus').version} at {candidate}"
-            )
+            asyncio.run(_generate(arguments))
         else:
-            release = promote_candidate(
-                arguments.candidate,
-                arguments.evaluation,
-                _ROOT / "data/portfolio/releases",
-                arguments.version,
-            )
-            print(f"Approved release at {release}")
+            _promote(arguments)
     except (OSError, ValueError, sqlite3.Error) as exc:
-        parser.exit(1, f"Corpus operation failed: {exc}\n")
+        parser.exit(1, f"{parser.prog}: error: Corpus operation failed: {exc}\n")
     except OpenAIError:
-        parser.exit(1, "Could not initialize OpenAI.\n")
+        parser.exit(1, f"{parser.prog}: error: Could not initialize OpenAI.\n")
     except WorkflowRuntimeError as exc:
         detail = (
             str(exc.__cause__)
             if isinstance(exc.__cause__, ValueError)
             else "workflow failed"
         )
-        parser.exit(1, f"Corpus generation failed: {detail}\n")
+        parser.exit(1, f"{parser.prog}: error: Corpus generation failed: {detail}\n")
 
 
 if __name__ == "__main__":
