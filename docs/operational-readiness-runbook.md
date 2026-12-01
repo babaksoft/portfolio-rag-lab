@@ -46,10 +46,19 @@ aws logs filter-log-events \
   --filter-pattern "{$.correlation_id = \"$PORTFOLIO_RAG_CORRELATION_ID\"}"
 ```
 
-The expected authenticated path is `backend_request_completed` in UI logs,
-then API authentication and identity events and `request_completed` with the
-same identifier. Database identity resolution is represented by the bounded
-`identity_resolved` event; SQL and identity attributes are intentionally absent.
+For a successful authenticated request, look for `backend_request_completed` in
+UI logs and `request_completed` in API logs with the same identifier. For an
+authentication failure, `authentication_failed` distinguishes
+`invalid_authentication`, `signing_key_fetch_failed`, and
+`signing_key_response_invalid`. If identity storage is unavailable,
+`request_failed` carries `identity_store_unavailable` and the API returns its
+generic server error. UI warnings cover transport and response contract
+failures, among other unexpected backend outcomes.
+
+An application settings failure emits `configuration_invalid` with the service
+name. The database probe emits `dependency_unavailable` on its first failed
+check and `database_readiness_recovered` after the next successful check.
+Successful health probes are available through the health endpoints.
 
 ## Alarms and first response
 

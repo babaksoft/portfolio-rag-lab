@@ -23,6 +23,7 @@ class Database:
     """
 
     sessions: async_sessionmaker[AsyncSession]
+    _was_unavailable: bool
 
     def __init__(
         self,
@@ -39,6 +40,7 @@ class Database:
                 Maximum duration for connection and readiness attempts.
         """
         self._connection_timeout_seconds = connection_timeout_seconds
+        self._was_unavailable = False
         self._engine: AsyncEngine = create_async_engine(
             url,
             pool_pre_ping=True,
@@ -62,16 +64,24 @@ class Database:
                 async with self._engine.connect() as connection:
                     await connection.execute(text("SELECT 1"))
         except Exception:  # Readiness must safely collapse adapter failures.
-            logger.warning(
-                "Database readiness failed",
-                extra={
-                    "event": "dependency_unavailable",
-                    "error_code": "database_unavailable",
-                    "outcome": "failure",
-                },
-            )
+            if not self._was_unavailable:
+                self._was_unavailable = True
+                logger.warning(
+                    "Database readiness failed",
+                    extra={
+                        "event": "dependency_unavailable",
+                        "error_code": "database_unavailable",
+                        "outcome": "failure",
+                    },
+                )
             return False
 
+        if self._was_unavailable:
+            self._was_unavailable = False
+            logger.info(
+                "Database readiness recovered",
+                extra={"event": "database_readiness_recovered", "outcome": "success"},
+            )
         return True
 
     async def dispose(self) -> None:

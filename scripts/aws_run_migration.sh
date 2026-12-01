@@ -67,18 +67,22 @@ if [[ -n $image_tag ]]; then
   echo "Registered migration task definition for $image."
 fi
 
-task_arn=$(aws ecs run-task \
+launch_result=$(aws ecs run-task \
   --region "$aws_region" \
   --cluster "$cluster_arn" \
   --task-definition "$task_definition_arn" \
   --launch-type FARGATE \
   --network-configuration "$network_configuration" \
   --count 1 \
-  --query 'tasks[0].taskArn' \
+  --query '[tasks[0].taskArn, failures[0].reason]' \
   --output text)
 
-if [[ $task_arn == None ]]; then
-  echo "ECS did not start the migration task; inspect the run-task failure response." >&2
+read -r task_arn failure_reason <<<"$launch_result"
+if [[ -z $task_arn || $task_arn == None ]]; then
+  if [[ -z $failure_reason || $failure_reason == None ]]; then
+    failure_reason=unknown
+  fi
+  printf 'ECS did not start the migration task (reason: %s).\n' "$failure_reason" >&2
   exit 1
 fi
 

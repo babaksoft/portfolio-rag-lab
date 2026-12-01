@@ -154,16 +154,12 @@ class PortfolioApiClient:
             ) from error
         except httpx.HTTPStatusError as error:
             if error.response.status_code == 401:
-                _log_failure(
-                    request_correlation_id, "authentication_required", started_at
-                )
                 raise ApiClientError(
                     "authentication_required",
                     "We could not verify your session. Please sign out, then sign in again. "
                     "If the problem continues, contact the application owner.",
                 ) from error
             if error.response.status_code == 403:
-                _log_failure(request_correlation_id, "access_denied", started_at)
                 raise ApiClientError(
                     "access_denied",
                     "Access denied. Your account is not authorized as a reviewer. "
@@ -172,7 +168,8 @@ class PortfolioApiClient:
             code = (
                 "invalid_request" if error.response.is_client_error else "backend_error"
             )
-            _log_failure(request_correlation_id, code, started_at)
+            if error.response.status_code != 422:
+                _log_failure(request_correlation_id, code, started_at)
             raise ApiClientError(
                 code,
                 "The assistant could not process that request. Please try again.",

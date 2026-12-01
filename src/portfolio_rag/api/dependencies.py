@@ -14,6 +14,7 @@ from portfolio_rag.application import (
     AuthorizationError,
     IdentityResolver,
     IdentityVerifier,
+    SigningKeyError,
 )
 from portfolio_rag.application.services import AnswerMessageService
 from portfolio_rag.domain import Identity
@@ -113,7 +114,11 @@ async def get_current_identity(
             "Authentication verification failed",
             extra={
                 "event": "authentication_failed",
-                "error_code": "invalid_authentication",
+                "error_code": (
+                    error.error_code
+                    if isinstance(error, SigningKeyError)
+                    else "invalid_authentication"
+                ),
             },
         )
         raise AccessDeniedError(
@@ -132,7 +137,4 @@ async def get_current_identity(
             message="This account is not authorized.",
         ) from error
 
-    logger.info("Authentication verified", extra={"event": "authentication_verified"})
-    identity = await resolver.execute(principal)
-    logger.info("Identity resolved", extra={"event": "identity_resolved"})
-    return identity
+    return await resolver.execute(principal)

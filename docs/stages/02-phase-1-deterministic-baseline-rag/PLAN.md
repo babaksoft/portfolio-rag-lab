@@ -162,6 +162,15 @@ the collected metrics. Inspect exported spans and metric labels for raw content
 and identity data. Verify that a telemetry outage leaves the RAG request path
 available.
 
+**Deferred log cleanup** — Keep the API `request_completed` event as the request
+lookup record and carry its correlation ID into Phoenix. Retire
+`backend_request_completed` after verifying that a correlated UI client span
+records successful receipt and response validation. Update the operational
+readiness runbook at that point. Retire `retrieval_completed` after verifying
+that the retrieval span records duration and success, empty, and failure
+outcomes. Preserve local CLI timing until its instrumentation covers the same
+outcomes.
+
 **Documentation** — Record local setup, sample queries, the dashboard location,
 and the live hosting decision.
 
@@ -176,6 +185,10 @@ usage limits, and the migration and rollback path. Deploy through the approved
 production workflow and bring up the minimum live telemetry setup. If starting
 with a supervised reviewer pilot, record its scope and any remaining telemetry
 work before opening public access.
+
+**Deferred operational event** — When index activation is run as a deployed
+operation, record the committed index ID and activation time in the job log.
+Use the local CLI's existing JSON activation output if the job retains it.
 
 **Verification and completion** — Complete authenticated live smoke checks for
 cited answers, abstention, and safe failure. Confirm model, corpus, and index

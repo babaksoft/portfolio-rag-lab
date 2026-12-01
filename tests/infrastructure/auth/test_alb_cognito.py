@@ -12,7 +12,11 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from jwt.algorithms import RSAAlgorithm
 
-from portfolio_rag.application import AuthenticationError, AuthorizationError
+from portfolio_rag.application import (
+    AuthenticationError,
+    AuthorizationError,
+    SigningKeyError,
+)
 from portfolio_rag.infrastructure.auth import AlbCognitoIdentityVerifier
 
 REGION = "us-east-1"
@@ -59,7 +63,11 @@ def _fail_signing_key_request(request: httpx.Request) -> httpx.Response:
 
 
 def _credentials(
-    groups: list[str], *, email_verified: bool | str = True
+    groups: list[str],
+    *,
+    email_verified: bool | str = True,
+    alb_response: httpx.Response | None = None,
+    cognito_response: httpx.Response | None = None,
 ) -> tuple[str, str, httpx.MockTransport]:
     """Build signed credentials for one subject and serve their public keys.
 
@@ -68,6 +76,10 @@ def _credentials(
             Cognito group claims to include in the access token.
         email_verified:
             Value to include as the assertion's email verification claim.
+        alb_response:
+            Optional override for the ALB signing key response.
+        cognito_response:
+            Optional override for the Cognito signing key response.
 
     Returns:
         The ALB assertion, Cognito access token, and mock signing key transport.
@@ -113,10 +125,9 @@ def _credentials(
     )
 
     responses = {
-        "/alb-key": httpx.Response(200, content=alb_public_key),
-        f"/{POOL_ID}/.well-known/jwks.json": httpx.Response(
-            200, json={"keys": [cognito_jwk]}
-        ),
+        "/alb-key": alb_response or httpx.Response(200, content=alb_public_key),
+        f"/{POOL_ID}/.well-known/jwks.json": cognito_response
+        or httpx.Response(200, json={"keys": [cognito_jwk]}),
     }
     transport = httpx.MockTransport(partial(_signing_key_response, responses=responses))
     return assertion, access_token, transport
@@ -165,8 +176,38 @@ def test_rejects_credentials_when_signing_keys_are_unavailable() -> None:
     assertion, access_token, _transport = _credentials(["reviewers"])
     verifier = _verifier(httpx.MockTransport(_fail_signing_key_request))
 
-    with pytest.raises(AuthenticationError, match="Credentials could not be verified"):
+    with pytest.raises(SigningKeyError) as captured:
         asyncio.run(verifier.verify(assertion, access_token))
+
+    assert captured.value.error_code == "signing_key_fetch_failed"
+
+
+@pytest.mark.parametrize(
+    ("alb_response", "cognito_response"),
+    [
+        (httpx.Response(200, text="malformed PEM"), None),
+        (None, httpx.Response(200, json={"keys": [{"kid": "bad"}]})),
+    ],
+)
+def test_rejects_malformed_signing_key_response(
+    alb_response: httpx.Response | None, cognito_response: httpx.Response | None
+) -> None:
+    """Verify that unusable key material is classified before token validation.
+
+    Args:
+        alb_response:
+            Optional malformed ALB key response.
+        cognito_response:
+            Optional malformed Cognito key response.
+    """
+    assertion, access_token, transport = _credentials(
+        ["reviewers"], alb_response=alb_response, cognito_response=cognito_response
+    )
+
+    with pytest.raises(SigningKeyError) as captured:
+        asyncio.run(_verifier(transport).verify(assertion, access_token))
+
+    assert captured.value.error_code == "signing_key_response_invalid"
 
 
 @pytest.mark.parametrize("email_verified", [False, "false"])

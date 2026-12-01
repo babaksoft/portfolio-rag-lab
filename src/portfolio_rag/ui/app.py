@@ -1,9 +1,15 @@
 """Streamlit entry point for the local walking skeleton."""
 
+import logging
+
 import streamlit as st
+from pydantic import ValidationError
+from pydantic_settings import SettingsError
 
 from portfolio_rag import configure_structured_logging
 from portfolio_rag.ui import ApiClientError, PortfolioApiClient, UiSettings
+
+logger = logging.getLogger(__name__)
 
 
 def run() -> None:
@@ -25,8 +31,17 @@ def run() -> None:
     with st.chat_message("user"):
         st.write(message)
 
-    client = PortfolioApiClient(UiSettings())
     with st.chat_message("assistant"):
+        try:
+            client = PortfolioApiClient(UiSettings())
+        except (SettingsError, ValidationError):
+            logger.error(
+                "UI configuration is invalid",
+                extra={"event": "configuration_invalid", "outcome": "failure"},
+            )
+            st.error("The assistant is temporarily unavailable.")
+            return
+
         try:
             result = client.answer_message(
                 message,

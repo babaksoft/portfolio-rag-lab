@@ -5,9 +5,15 @@ from uuid import uuid4
 
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DBAPIError, DisconnectionError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from portfolio_rag.domain import AuthenticatedPrincipal, Identity
+from portfolio_rag.domain import (
+    AuthenticatedPrincipal,
+    Identity,
+    IdentityStoreUnavailableError,
+)
 from portfolio_rag.infrastructure.db.models import IdentityModel
 
 
@@ -32,6 +38,10 @@ class DbIdentityRepository:
 
         Returns:
             The committed identity, with its stable UUID and refreshed email.
+
+        Raises:
+            IdentityStoreUnavailableError:
+                The database connection or transaction was unavailable.
         """
         statement = (
             insert(IdentityModel)
@@ -46,13 +56,22 @@ class DbIdentityRepository:
             )
             .returning(IdentityModel)
         )
-        async with self._session_factory() as session:
-            model = (await session.execute(statement)).scalar_one()
-            identity = Identity(
-                id=model.id,
-                external_subject=model.external_subject,
-                email=model.email,
-            )
-            await session.commit()
+        try:
+            async with self._session_factory() as session:
+                model = (await session.execute(statement)).scalar_one()
+                identity = Identity(
+                    id=model.id,
+                    external_subject=model.external_subject,
+                    email=model.email,
+                )
+                await session.commit()
+        except (DBAPIError, DisconnectionError, OSError, PoolTimeoutError) as error:
+            if isinstance(error, DBAPIError) and not (
+                error.connection_invalidated or isinstance(error, OperationalError)
+            ):
+                raise
+            raise IdentityStoreUnavailableError(
+                "Identity store unavailable."
+            ) from error
 
         return identity

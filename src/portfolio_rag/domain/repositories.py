@@ -5,6 +5,10 @@ from typing import Protocol
 from portfolio_rag.domain.identity import AuthenticatedPrincipal, Identity
 
 
+class IdentityStoreUnavailableError(Exception):
+    """The identity store could not complete a lookup due to an availability failure."""
+
+
 class IdentityRepository(Protocol):
     """Persist and retrieve stable internal identities."""
 
@@ -17,5 +21,9 @@ class IdentityRepository(Protocol):
 
         Returns:
             The stored internal identity for that subject.
+
+        Raises:
+            IdentityStoreUnavailableError:
+                The backing store was unavailable.
         """
         ...
