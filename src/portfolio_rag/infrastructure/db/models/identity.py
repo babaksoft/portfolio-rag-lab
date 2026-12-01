@@ -27,12 +27,27 @@ class IdentityModel(Base):
 
     __tablename__ = "identities"
 
-    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    external_subject: Mapped[str] = mapped_column(String(128), unique=True)
-    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    id: Mapped[UUID] = mapped_column(
+        Uuid,
+        primary_key=True,
+        comment="Stable internal UUID assigned at first resolution.",
+    )
+    external_subject: Mapped[str] = mapped_column(
+        String(128), unique=True, comment="Unique subject identifier from Cognito."
+    )
+    email: Mapped[str | None] = mapped_column(
+        String(320),
+        nullable=True,
+        comment="Verified email from the latest resolution, if present.",
+    )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+        DateTime(timezone=True),
+        server_default=func.now(),
+        comment="Database timestamp when the identity was first recorded.",
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        comment="Database timestamp of the most recent identity resolution.",
     )

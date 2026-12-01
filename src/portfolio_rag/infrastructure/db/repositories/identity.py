@@ -1,13 +1,12 @@
 """PostgreSQL-backed identity repository."""
 
-from collections.abc import Callable
 from uuid import uuid4
 
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError, DisconnectionError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from portfolio_rag.domain import (
     AuthenticatedPrincipal,
@@ -20,14 +19,14 @@ from portfolio_rag.infrastructure.db.models import IdentityModel
 class DbIdentityRepository:
     """Resolve identities in a short, repository-owned database transaction."""
 
-    def __init__(self, session_factory: Callable[[], AsyncSession]) -> None:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         """Initialize the repository with the process-owned session factory.
 
         Args:
             session_factory:
                 Factory used to open a session for each resolution.
         """
-        self._session_factory: Callable[[], AsyncSession] = session_factory
+        self._sessions: async_sessionmaker[AsyncSession] = session_factory
 
     async def resolve(self, principal: AuthenticatedPrincipal) -> Identity:
         """Create or refresh the identity for an external subject atomically.
@@ -57,14 +56,13 @@ class DbIdentityRepository:
             .returning(IdentityModel)
         )
         try:
-            async with self._session_factory() as session:
+            async with self._sessions.begin() as session:
                 model = (await session.execute(statement)).scalar_one()
                 identity = Identity(
                     id=model.id,
                     external_subject=model.external_subject,
                     email=model.email,
                 )
-                await session.commit()
         except (DBAPIError, DisconnectionError, OSError, PoolTimeoutError) as error:
             if isinstance(error, DBAPIError) and not (
                 error.connection_invalidated or isinstance(error, OperationalError)
