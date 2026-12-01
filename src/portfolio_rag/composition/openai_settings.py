@@ -1,4 +1,4 @@
-"""Load the credential used by the offline corpus generation command."""
+"""Load the credential used by local OpenAI commands."""
 
 from pathlib import Path
 
@@ -6,7 +6,7 @@ from pydantic import Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict, SettingsError
 
 
-class _CorpusOpenAISettings(BaseSettings):
+class _OpenAISettings(BaseSettings):
     """Accept the corpus key from the environment or a local dotenv file.
 
     Attributes:
@@ -24,12 +24,12 @@ class _CorpusOpenAISettings(BaseSettings):
     openai_api_key: SecretStr = Field(
         min_length=1,
         repr=False,
-        description="Project OpenAI API key for corpus generation.",
+        description="Project OpenAI API key for local commands.",
     )
 
 
-def load_corpus_openai_key(env_file: Path) -> SecretStr:
-    """Read the generation credential and report configuration errors safely.
+def load_openai_key(env_file: Path) -> SecretStr:
+    """Read the OpenAI credential and report configuration errors safely.
 
     Args:
         env_file:
@@ -44,7 +44,7 @@ def load_corpus_openai_key(env_file: Path) -> SecretStr:
     """
     try:
         # The generated mypy signature omits the BaseSettings runtime options.
-        settings = _CorpusOpenAISettings(_env_file=env_file)  # type: ignore[call-arg]
+        settings = _OpenAISettings(_env_file=env_file)  # type: ignore[call-arg]
     except (OSError, UnicodeError, ValidationError, SettingsError):
         raise ValueError(
             "Configure OPENAI_API_KEY in the checkout's .env file or process environment"
