@@ -74,6 +74,11 @@
   persistence models with `Model` (for example, `IdentityModel`). This and the
   repository naming rule must allow both boundary types to be imported without
   redundant aliases.
+- Document every SQLAlchemy mapped column with `mapped_column(comment=...)`
+  and every ORM relationship with `relationship(doc=...)`.
+- Pass an `async_sessionmaker[AsyncSession]` to each asynchronous SQLAlchemy
+  repository adapter at construction, following `DbRetrievalRepository`.
+  Use the injected factory to open sessions within repository operations.
 - Give variable-length string columns purpose-specific maximum lengths,
   preferably multiples of 16, and match user-authored domain validation maxima
   to them. Exact bounded internal values may use their known maximum length.

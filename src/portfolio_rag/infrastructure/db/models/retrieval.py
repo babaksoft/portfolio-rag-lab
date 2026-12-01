@@ -25,10 +25,19 @@ class RetrievalIndexModel(Base):
 
     __tablename__ = "retrieval_indexes"
 
-    index_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    specification: Mapped[dict[str, str | int]] = mapped_column(JSONB)
+    index_id: Mapped[str] = mapped_column(
+        String(64),
+        primary_key=True,
+        comment="Hexadecimal SHA-256 digest of the build configuration.",
+    )
+    specification: Mapped[dict[str, str | int]] = mapped_column(
+        JSONB,
+        comment="Corpus version, chunking revision, embedding model, and dimensions.",
+    )
     built_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+        DateTime(timezone=True),
+        server_default=func.now(),
+        comment="Database timestamp for the transaction that published the build.",
     )
 
 
@@ -60,14 +69,33 @@ class EvidenceChunkModel(Base):
     )
 
     index_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("retrieval_indexes.index_id"), primary_key=True
+        String(64),
+        ForeignKey("retrieval_indexes.index_id"),
+        primary_key=True,
+        comment="Retrieval build that owns the evidence chunk.",
     )
-    source_id: Mapped[str] = mapped_column(String(256), primary_key=True)
-    start_line: Mapped[int] = mapped_column(primary_key=True)
-    end_line: Mapped[int]
-    origin_url: Mapped[str] = mapped_column(Text)
-    text: Mapped[str] = mapped_column(Text)
-    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+    source_id: Mapped[str] = mapped_column(
+        String(256),
+        primary_key=True,
+        comment="Stable source identifier from the corpus manifest.",
+    )
+    start_line: Mapped[int] = mapped_column(
+        primary_key=True,
+        comment="One-based first line of the excerpt in the artifact Markdown.",
+    )
+    end_line: Mapped[int] = mapped_column(
+        comment="One-based inclusive last line of the excerpt in the artifact Markdown."
+    )
+    origin_url: Mapped[str] = mapped_column(
+        Text, comment="Public URL pinned to the source commit."
+    )
+    text: Mapped[str] = mapped_column(
+        Text, comment="Verbatim Markdown excerpt for the stored line range."
+    )
+    embedding: Mapped[list[float]] = mapped_column(
+        Vector(EMBEDDING_DIMENSIONS),
+        comment="Document vector in the owning build's embedding space.",
+    )
 
 
 class ActiveRetrievalIndexModel(Base):
@@ -85,8 +113,17 @@ class ActiveRetrievalIndexModel(Base):
     __tablename__ = "active_retrieval_index"
     __table_args__ = (CheckConstraint("slot = 1", name="active_retrieval_single_slot"),)
 
-    slot: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
-    index_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("retrieval_indexes.index_id")
+    slot: Mapped[int] = mapped_column(
+        primary_key=True,
+        autoincrement=False,
+        comment="Fixed key of 1 for the single database-wide active index pointer.",
     )
-    activated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    index_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("retrieval_indexes.index_id"),
+        comment="Complete retrieval build selected as active.",
+    )
+    activated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        comment="Database timestamp when the current build was last activated.",
+    )
