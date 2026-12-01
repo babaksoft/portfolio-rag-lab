@@ -15,6 +15,7 @@ stage records.
 | [0005](0005-use-llamaindex-for-baseline-rag.md) | Use LlamaIndex for baseline RAG and offline corpus generation | Accepted | 2026-11-27 |
 | [0006](0006-instrument-rag-and-monitor-application-health.md) | Instrument RAG and monitor application health | Accepted | 2026-11-27 |
 | [0007](0007-own-rag-evaluation-and-score-with-ragas.md) | Own RAG evaluation and score with Ragas | Accepted | 2026-11-27 |
+| [0008](0008-serve-bounded-cited-baseline-answers.md) | Serve bounded, cited baseline answers | Accepted | 2026-12-01 |
 
 ## Convention
 

@@ -1,6 +1,5 @@
 """Exercise database readiness and identity persistence against PostgreSQL."""
 
-import os
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -15,8 +14,6 @@ from portfolio_rag.infrastructure.db import (
     DbIdentityRepository,
     IdentityModel,
 )
-
-TEST_DATABASE_URL_VARIABLE = "PORTFOLIO_RAG_TEST_DATABASE_URL"
 
 
 @pytest.mark.anyio
@@ -59,13 +56,16 @@ async def test_database_probe_logs_failure_and_recovery_transitions(
 @pytest.mark.integration
 @pytest.mark.anyio
 @pytest.mark.parametrize("anyio_backend", ["asyncio"])
-async def test_migrated_database_is_ready_and_has_pgvector() -> None:
-    """Verify readiness, pgvector installation, and stable identity upserts."""
-    database_url = os.getenv(TEST_DATABASE_URL_VARIABLE)
-    if database_url is None:
-        pytest.skip(f"{TEST_DATABASE_URL_VARIABLE} is not configured")
+async def test_migrated_database_is_ready_and_has_pgvector(
+    integration_database_url: str,
+) -> None:
+    """Verify readiness, pgvector installation, and stable identity upserts.
 
-    database = Database(database_url, connection_timeout_seconds=2.0)
+    Args:
+        integration_database_url:
+            URL of the dedicated migrated integration database.
+    """
+    database = Database(integration_database_url, connection_timeout_seconds=2.0)
     try:
         assert await database.is_ready()
         async with database.sessions() as session:

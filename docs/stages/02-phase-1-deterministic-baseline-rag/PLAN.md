@@ -135,7 +135,9 @@ citations, and get an explicit abstention for an unsupported question.
 generation adapter, and validate proposed citations against selected evidence.
 Render citations and abstentions in Streamlit. Bound provider timeouts and map
 provider failures to safe outcomes. Capture generation timing, outcome, and
-token usage where available.
+token usage where available. Follow
+[ADR-0008](../../adr/0008-serve-bounded-cited-baseline-answers.md) for the
+generation baseline, request limits, citation contract, and live smoke test.
 
 **Verification and completion** — Exercise the UI-to-API path with fixtures for
 supported, unsupported, invalid-citation, and provider-failure cases. Check that

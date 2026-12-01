@@ -86,14 +86,22 @@ uv run alembic downgrade -1
 ```
 
 Review generated revisions before applying them. Application startup never
-changes schema. Run the PostgreSQL integration test against a disposable,
-migrated local database because it writes an identity record. The example
-uses the Compose defaults.
+changes schema. Run the PostgreSQL integration tests against a separate,
+disposable database because they write identity records and activate a fixture
+index. With the Compose defaults, create the test database once and migrate it.
 
 ```sh
-PORTFOLIO_RAG_TEST_DATABASE_URL=postgresql+asyncpg://portfolio_rag:portfolio_rag@127.0.0.1:5432/portfolio_rag \
+docker compose up -d --wait db
+docker compose exec -T db createdb -U portfolio_rag portfolio_rag_test
+PORTFOLIO_RAG_API_DATABASE_URL=postgresql+asyncpg://portfolio_rag:portfolio_rag@127.0.0.1:5432/portfolio_rag_test \
+  uv run alembic upgrade head
+PORTFOLIO_RAG_TEST_DATABASE_URL=postgresql+asyncpg://portfolio_rag:portfolio_rag@127.0.0.1:5432/portfolio_rag_test \
   uv run pytest -m integration
 ```
+
+Set `PORTFOLIO_RAG_TEST_DATABASE_URL` in the checkout's `.env` to reuse it
+across invocations. A nonblank value there takes precedence over the same
+shell variable. If both are blank or absent, the database tests skip.
 
 Stop the runtime within its configured grace period with:
 

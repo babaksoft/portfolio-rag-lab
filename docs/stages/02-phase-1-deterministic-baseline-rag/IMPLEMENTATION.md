@@ -55,11 +55,11 @@
 
 ### Deferred review findings
 
-- **Deferred: isolate integration-test activation.** The documented PostgreSQL
-  test command can use the same Compose database as the retrieval CLI. The test
-  leaves its `test/seed` build active, so CLI queries that use the active build
-  can fail with an embedding model mismatch. Use a dedicated test database or
-  restore the previous active pointer during cleanup, even when a test fails.
+- **Integration-test activation.** The retrieval test leaves its `test/seed`
+  build active. The [local setup](../../../README.md#containerized-runtime) now
+  directs both PostgreSQL integration tests to a dedicated migrated database
+  via `PORTFOLIO_RAG_TEST_DATABASE_URL`. This keeps fixture activation out of
+  the application database when using the documented setup.
 - **Deferred: split oversized Markdown sections.** Each section and its parent
   heading path form one embedding input. A section over the model's limit can
   block the entire build. The largest input in the promoted corpus is 2,403
