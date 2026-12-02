@@ -1,51 +1,132 @@
-"""Return the Phase 0 placeholder for a user message."""
+"""Retrieve, generate, and resolve citations for one portfolio message."""
 
-from typing import Literal
+import re
 
-from pydantic import BaseModel, ConfigDict, Field
-
-PLACEHOLDER_ANSWER = (
-    "Placeholder response: portfolio retrieval is not implemented yet, "
-    "so this is not a factual answer."
+from portfolio_rag.application.answers import (
+    AnswerCitation,
+    AnswerError,
+    AnswerGenerator,
+    AnswerMessageResult,
+    GeneratedAnswer,
 )
+from portfolio_rag.application.retrieval import (
+    InvalidQueryEmbeddingError,
+    RetrievalIndexUnavailableError,
+    RetrievalResult,
+)
+from portfolio_rag.application.services.retrieve_evidence import RetrieveEvidenceService
 
-
-class AnswerMessageResult(BaseModel):
-    """Result returned by the placeholder message use case.
-
-    Attributes:
-        answer:
-            User-visible response text.
-        is_placeholder:
-            Whether the response contains no factual portfolio answer.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    answer: str = Field(description="User-visible response text.")
-    is_placeholder: Literal[True] = Field(
-        description="Whether the response contains no factual portfolio answer."
-    )
+_INLINE_CITATION = re.compile(r"\[\s*[0-9]+\s*\]")
+_ABSTENTION = "I don't have enough evidence in the portfolio to answer that question."
 
 
 class AnswerMessageService:
-    """Answer a message without claiming unavailable portfolio knowledge."""
+    """Answer one message using the active portfolio index."""
 
-    def execute(self, message: str) -> AnswerMessageResult:
-        """Return the explicitly labeled Phase 0 response.
+    def __init__(
+        self, retrieval: RetrieveEvidenceService, generator: AnswerGenerator
+    ) -> None:
+        """Bind the retrieval and generation dependencies.
+
+        Args:
+            retrieval:
+                Use case that retrieves over the active index.
+            generator:
+                Generator that accepts ranked excerpts.
+        """
+        self._retrieval: RetrieveEvidenceService = retrieval
+        self._generator: AnswerGenerator = generator
+
+    async def execute(self, message: str) -> AnswerMessageResult:
+        """Generate an answer and resolve every citation against sent evidence.
 
         Args:
             message:
-                Validated non-empty user message.
+                Validated nonblank question.
 
         Returns:
-            The safe placeholder result.
+            Cited answer or a user-visible abstention.
 
         Raises:
-            ValueError:
-                If the application boundary receives an empty message.
+            AnswerError:
+                The index is unavailable, a provider failed, or its answer is invalid.
         """
-        if not message.strip():
-            raise ValueError("message must not be empty")
+        try:
+            retrieval = await self._retrieval.execute(message)
+        except RetrievalIndexUnavailableError:
+            raise AnswerError("index_unavailable") from None
+        except InvalidQueryEmbeddingError:
+            raise AnswerError("provider_unavailable") from None
 
-        return AnswerMessageResult(answer=PLACEHOLDER_ANSWER, is_placeholder=True)
+        excerpts = tuple(item.chunk.text for item in retrieval.evidence)
+        if not excerpts:
+            return _abstain()
+
+        generated = await self._generator.generate(message, excerpts)
+        return _resolve_answer(retrieval, generated)
+
+
+def _abstain() -> AnswerMessageResult:
+    """Build the standard abstention for insufficient evidence.
+
+    Returns:
+        The standard user-visible abstention.
+    """
+    return AnswerMessageResult(status="abstained", answer=_ABSTENTION, citations=())
+
+
+def _resolve_answer(
+    retrieval: RetrievalResult, generated: GeneratedAnswer
+) -> AnswerMessageResult:
+    """Resolve the proposed chunk IDs in the prefix actually sent to generation.
+
+    Args:
+        retrieval:
+            Original ranked evidence and its index version.
+        generated:
+            Structured proposal and the size of the selected prefix.
+
+    Returns:
+        The resolved answer or a standard abstention.
+
+    Raises:
+        AnswerError:
+            The proposal contradicts its status or has missing or unknown citations.
+    """
+    proposal = generated.proposal
+    if generated.excerpt_count > len(retrieval.evidence):
+        raise AnswerError("invalid_answer")
+    if proposal.status == "abstained" and not proposal.claims:
+        return _abstain()
+    if proposal.status != "answered" or not proposal.claims:
+        raise AnswerError("invalid_answer")
+
+    passages: list[str] = []
+    cited_ids: dict[int, None] = {}
+    for claim in proposal.claims:
+        text = claim.text.strip()
+        chunk_ids = tuple(dict.fromkeys(claim.chunk_ids))
+        if (
+            not text
+            or _INLINE_CITATION.search(text)
+            or not chunk_ids
+            or any(
+                not 1 <= chunk_id <= generated.excerpt_count for chunk_id in chunk_ids
+            )
+        ):
+            raise AnswerError("invalid_answer")
+        markers = " ".join(f"[{chunk_id}]" for chunk_id in chunk_ids)
+        passages.append(f"{text} {markers}")
+        cited_ids.update(dict.fromkeys(chunk_ids))
+
+    citations = tuple(
+        AnswerCitation(
+            **retrieval.evidence[chunk_id - 1].chunk.model_dump(),
+            chunk_id=chunk_id,
+            corpus_version=retrieval.index.corpus_version,
+        )
+        for chunk_id in cited_ids
+    )
+    return AnswerMessageResult(
+        status="answered", answer="\n\n".join(passages), citations=citations
+    )

@@ -28,8 +28,9 @@ def test_api_client_sends_and_returns_typed_message() -> None:
         return_value=httpx.Response(
             200,
             json={
-                "answer": "Placeholder response",
-                "is_placeholder": True,
+                "answer": "The evidence is insufficient.",
+                "status": "abstained",
+                "citations": [],
                 "correlation_id": "ui-correlation",
             },
         )
@@ -51,8 +52,9 @@ def test_api_client_sends_and_returns_typed_message() -> None:
     assert request.headers["X-Amzn-Oidc-Data"] == "edge-assertion"
     assert request.headers["X-Amzn-Oidc-AccessToken"] == "access-token"
     assert request.content == b'{"message":"Hello"}'
-    assert result.answer == "Placeholder response"
-    assert result.is_placeholder is True
+    assert result.answer == "The evidence is insufficient."
+    assert result.status == "abstained"
+    assert result.citations == ()
     assert result.correlation_id == "ui-correlation"
 
 
@@ -70,6 +72,7 @@ def test_api_client_translates_unavailable_backend() -> None:
         "The assistant is temporarily unavailable. Please try again."
     )
     assert "private diagnostic detail" not in captured.value.user_message
+    assert captured.value.correlation_id
 
 
 def test_api_client_rejects_invalid_backend_contract() -> None:

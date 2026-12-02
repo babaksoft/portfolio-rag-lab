@@ -7,6 +7,8 @@ from portfolio_rag.application.retrieval import (
     DEFAULT_TOP_K,
     MAX_TOP_K,
     Embedder,
+    InvalidQueryEmbeddingError,
+    RetrievalIndexUnavailableError,
     RetrievalRepository,
     RetrievalResult,
     validate_embedding,
@@ -59,12 +61,21 @@ class RetrieveEvidenceService:
         try:
             index = await self._repository.find_index(index_id)
             if index is None:
-                raise ValueError("Requested retrieval index is unavailable")
+                raise RetrievalIndexUnavailableError(
+                    "Requested retrieval index is unavailable"
+                )
             if index.embedding_model != self._embedder.model_id:
-                raise ValueError("Query embedder differs from the selected index model")
+                raise RetrievalIndexUnavailableError(
+                    "Query embedder differs from the selected index model"
+                )
 
             vector = await self._embedder.embed_query(query)
-            validate_embedding(vector)
+            try:
+                validate_embedding(vector)
+            except ValueError:
+                raise InvalidQueryEmbeddingError(
+                    "The query vector is invalid"
+                ) from None
             evidence = await self._repository.rank(index.index_id, vector, top_k)
             outcome = "success" if evidence else "empty"
             return RetrievalResult(index=index, evidence=evidence)

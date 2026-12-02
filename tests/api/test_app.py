@@ -1,6 +1,7 @@
 """Exercise HTTP routes, authentication, and request logging through ASGI."""
 
 import json
+from unittest.mock import AsyncMock, Mock
 from uuid import UUID
 
 import httpx
@@ -8,6 +9,7 @@ import pytest
 
 from portfolio_rag.api import ApiSettings
 from portfolio_rag.application import (
+    AnswerMessageResult,
     AuthenticationError,
     AuthorizationError,
     IdentityResolver,
@@ -70,8 +72,18 @@ def _api_client(
     Returns:
         An async client that sends requests directly to the ASGI application.
     """
+    answer_service = Mock(
+        execute=AsyncMock(
+            return_value=AnswerMessageResult(
+                status="abstained",
+                answer="The evidence is insufficient.",
+                citations=(),
+            )
+        )
+    )
     app = create_app(
         settings=settings,
+        answer_message_service=answer_service,
         readiness_probe=_ReadinessProbe(database_ready),
         identity_verifier=identity_verifier,
         identity_resolver=identity_resolver,
@@ -172,7 +184,7 @@ def _authenticated_settings() -> ApiSettings:
 
 
 async def test_message_crosses_api_boundary_with_correlation_id() -> None:
-    """Verify that the placeholder response carries the request correlation ID."""
+    """Verify that the message response carries the request correlation ID."""
     async with _api_client() as client:
         response = await client.post(
             "/v1/messages",
@@ -183,11 +195,9 @@ async def test_message_crosses_api_boundary_with_correlation_id() -> None:
     assert response.status_code == 200
     assert response.headers["X-Correlation-ID"] == "test-correlation"
     assert response.json() == {
-        "answer": (
-            "Placeholder response: portfolio retrieval is not implemented yet, "
-            "so this is not a factual answer."
-        ),
-        "is_placeholder": True,
+        "status": "abstained",
+        "answer": "The evidence is insufficient.",
+        "citations": [],
         "correlation_id": "test-correlation",
     }
 

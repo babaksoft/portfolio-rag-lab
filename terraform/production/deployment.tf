@@ -270,7 +270,7 @@ resource "aws_ecs_task_definition" "application" {
         },
         {
           name  = "PORTFOLIO_RAG_UI_API_TIMEOUT_SECONDS"
-          value = "5"
+          value = "25"
         },
       ]
       dependsOn = [{

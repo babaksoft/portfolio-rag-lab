@@ -2,11 +2,18 @@
 
 import logging
 from time import perf_counter
-from typing import Literal
+from typing import Literal, Self
 from uuid import uuid4
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    AnyHttpUrl,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+)
 
 from portfolio_rag.ui.settings import UiSettings
 
@@ -29,29 +36,76 @@ class _MessagePayload(BaseModel):
     message: str = Field(description="User message sent to the backend.")
 
 
+class Citation(BaseModel):
+    """Backend citation resolved to a fetched Markdown excerpt.
+
+    Attributes:
+        chunk_id:
+            Request-local citation number used in the displayed answer.
+        source_id:
+            Stable identifier for the indexed source document.
+        corpus_version:
+            Indexed manifest hash.
+        start_line:
+            First cited line in the artifact Markdown, one-based.
+        end_line:
+            Last cited line in the artifact Markdown, inclusive.
+        text:
+            Exact retrieved excerpt.
+        origin_url:
+            Commit-pinned URL for upstream provenance.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    chunk_id: int = Field(ge=1, description="Request-local citation number.")
+    source_id: str = Field(description="Stable identifier for the indexed document.")
+    corpus_version: str = Field(description="Hash of the indexed corpus manifest.")
+    start_line: int = Field(ge=1, description="One-based first Markdown line.")
+    end_line: int = Field(ge=1, description="Inclusive last Markdown line.")
+    text: str = Field(min_length=1, description="Exact retrieved excerpt.")
+    origin_url: AnyHttpUrl = Field(description="Commit-pinned upstream provenance URL.")
+
+
 class MessageResult(BaseModel):
     """Validated message result exposed to Streamlit rendering code.
 
     Attributes:
+        status:
+            Whether the assistant answered or abstained.
         answer:
-            User-visible answer returned by the backend.
-        is_placeholder:
-            Whether the answer is the non-factual Phase 0 placeholder.
+            User-visible answer or abstention returned by the backend.
+        citations:
+            Resolved excerpts referenced by the answer.
         correlation_id:
             Opaque identifier tracing the request across processes.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    answer: str = Field(description="User-visible answer returned by the backend.")
-    is_placeholder: Literal[True] = Field(
-        description="Whether the answer is the non-factual Phase 0 placeholder."
-    )
+    status: Literal["answered", "abstained"] = Field(description="Message outcome.")
+    answer: str = Field(min_length=1, description="User-visible response text.")
+    citations: tuple[Citation, ...] = Field(description="Resolved evidence citations.")
     correlation_id: str = Field(
         min_length=1,
         max_length=64,
         description="Opaque identifier tracing the request across processes.",
     )
+
+    @model_validator(mode="after")
+    def validate_citations(self) -> Self:
+        """Check that the citation list agrees with the answer status.
+
+        Returns:
+            Validated response for rendering.
+
+        Raises:
+            ValueError:
+                The response is answered without citations or abstained with citations.
+        """
+        if bool(self.citations) != (self.status == "answered"):
+            raise ValueError("Answer status and citations disagree")
+        return self
 
 
 class ApiClientError(Exception):
@@ -62,9 +116,11 @@ class ApiClientError(Exception):
             Stable error category used to classify a backend failure.
         user_message:
             Safe text available for display in the UI.
+        correlation_id:
+            Client correlation ID for looking up the failed request.
     """
 
-    def __init__(self, code: str, user_message: str) -> None:
+    def __init__(self, code: str, user_message: str, correlation_id: str) -> None:
         """Initialize an error category and its safe presentation text.
 
         Args:
@@ -72,10 +128,13 @@ class ApiClientError(Exception):
                 Stable error category for callers to inspect.
             user_message:
                 Safe text for display and for the exception message.
+            correlation_id:
+                Client correlation ID sent to the backend.
         """
         super().__init__(user_message)
-        self.code = code
-        self.user_message = user_message
+        self.code: str = code
+        self.user_message: str = user_message
+        self.correlation_id: str = correlation_id
 
 
 class PortfolioApiClient:
@@ -151,6 +210,7 @@ class PortfolioApiClient:
             raise ApiClientError(
                 "backend_unavailable",
                 "The assistant is temporarily unavailable. Please try again.",
+                request_correlation_id,
             ) from error
         except httpx.HTTPStatusError as error:
             if error.response.status_code == 401:
@@ -158,12 +218,14 @@ class PortfolioApiClient:
                     "authentication_required",
                     "We could not verify your session. Please sign out, then sign in again. "
                     "If the problem continues, contact the application owner.",
+                    request_correlation_id,
                 ) from error
             if error.response.status_code == 403:
                 raise ApiClientError(
                     "access_denied",
                     "Access denied. Your account is not authorized as a reviewer. "
                     "Contact the application owner if you need access.",
+                    request_correlation_id,
                 ) from error
             code = (
                 "invalid_request" if error.response.is_client_error else "backend_error"
@@ -173,6 +235,7 @@ class PortfolioApiClient:
             raise ApiClientError(
                 code,
                 "The assistant could not process that request. Please try again.",
+                request_correlation_id,
             ) from error
 
         try:
@@ -182,6 +245,7 @@ class PortfolioApiClient:
             raise ApiClientError(
                 "invalid_backend_response",
                 "The assistant returned an invalid response. Please try again.",
+                request_correlation_id,
             ) from error
 
         logger.info(

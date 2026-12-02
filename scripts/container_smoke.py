@@ -84,9 +84,13 @@ def _verify_runtime() -> None:
         _run_compose(("exec", "-T", service, "test", "!", "-x", "/usr/local/bin/uv"))
 
     client_smoke = (
-        "from portfolio_rag.ui import PortfolioApiClient, UiSettings; "
-        "result = PortfolioApiClient(UiSettings()).answer_message("
-        "'container smoke test'); assert result.is_placeholder"
+        "from portfolio_rag.ui import ApiClientError, PortfolioApiClient, UiSettings\n"
+        "try:\n"
+        "    PortfolioApiClient(UiSettings()).answer_message('   ')\n"
+        "except ApiClientError as error:\n"
+        "    assert error.code == 'invalid_request'\n"
+        "else:\n"
+        "    raise AssertionError('Expected the API to reject a blank message')"
     )
     _run_compose(("exec", "-T", "ui", "python", "-c", client_smoke))
 

@@ -71,3 +71,19 @@
   and silently drop a comment. The promoted corpus has no tilde fences. Before
   indexing additional projects, keep tilde-fenced content out of heading
   detection and verify that the comment lines remain citable.
+
+## Slice 4 — Generate cited answers through the API and UI
+
+- Connected authenticated messages to the active pgvector index and OpenAI
+  Responses. The API resolves each proposed passage's citations against the
+  excerpts sent to generation. Streamlit shows the cited Markdown and labels its
+  commit-pinned origin as upstream provenance.
+- Ran the reviewed-corpus smoke cases with `gpt-5.4-mini-2026-03-17` on an isolated
+  local index. The Characters evolution answer cited evidence covering all
+  three main steps and correctly described the atomic persistence step. It
+  omitted the whole-proposal rejection and valid-empty-proposal outcomes from
+  the required facts. The standalone Characters release-date case abstained
+  with no citations.
+- The API recorded 1,304 input and 411 output tokens for the answer and 1,090
+  input and 43 output tokens for the abstention. The run made five OpenAI
+  calls, including one batch to build the isolated index.

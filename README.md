@@ -3,9 +3,9 @@
 An evaluated progression from deterministic retrieval to bounded agentic
 retrieval, with measured quality, latency, cost, and reliability tradeoffs.
 
-Phase 0 provides a Streamlit-to-FastAPI walking skeleton backed by
-PostgreSQL/pgvector. It runs either as native development processes
-or as separate containers. See [`VISION.md`](VISION.md) for the project charter
+The baseline assistant serves single-turn, cited portfolio answers through
+Streamlit and FastAPI, with PostgreSQL/pgvector for retrieval. It runs as native
+development processes or as separate containers. See [`VISION.md`](VISION.md) for the project charter
 and [`PLAN.md`](PLAN.md) for the staged delivery plan. The current architecture
 is described in [`DESIGN.md`](DESIGN.md), with consequential decisions indexed
 in [`docs/adr/`](docs/adr/README.md).
@@ -19,8 +19,9 @@ locked environment:
 uv sync --locked
 ```
 
-Configuration has safe local defaults. To customize them, copy
-`.env.example` to `.env` and edit the local file.
+Configuration has safe local defaults. Copy `.env.example` to `.env` and set
+`OPENAI_API_KEY` there or in the process environment to serve answers.
+Both the API and the indexing command use this credential.
 
 Start the local PostgreSQL/pgvector dependency and apply all migrations before
 starting native application processes:
@@ -30,7 +31,8 @@ docker compose up -d --wait db
 uv run alembic upgrade head
 ```
 
-Start the API in one terminal:
+[Build and activate the reviewed portfolio index](data/portfolio/README.md#build-verify-and-activate-a-retrieval-index)
+against the same database. Then start the API in one terminal.
 
 ```sh
 uv run uvicorn portfolio_rag.composition.asgi:app --host 127.0.0.1 --port 8000
@@ -44,10 +46,12 @@ uv run streamlit run src/portfolio_rag/ui/app.py \
   --server.port 8501
 ```
 
-Open <http://127.0.0.1:8501> and submit a message. The response is deliberately
-labeled as a non-factual placeholder. API liveness and readiness are available
-at `/health/live` and `/health/ready`; Streamlit exposes its process health at
-`/_stcore/health`.
+Open <http://127.0.0.1:8501> and ask how an accepted relationship change in
+Characters becomes durable. Expand a citation to see the retrieved Markdown
+excerpt, corpus version, and line range. Asking for the standalone Characters
+launch date exercises abstention. API liveness and database readiness are
+available at `/health/live` and `/health/ready`. Streamlit exposes its process
+health at `/_stcore/health`.
 
 Run the complete local check suite with:
 
@@ -67,7 +71,9 @@ database. The one-shot migration container must complete before the API starts:
 docker compose up --build --wait
 ```
 
-Open <http://127.0.0.1:8501>. The UI container reaches the API at its Compose
+Open <http://127.0.0.1:8501>. Compose passes `OPENAI_API_KEY` to the API
+container. Build and activate the index using the native command against the
+published PostgreSQL port. The UI container reaches the API at its Compose
 service address. On ECS, the two containers communicate over the task-local
 network. The API is also exposed locally at <http://127.0.0.1:8000> for health and
 boundary checks. PostgreSQL is exposed at `127.0.0.1:5432` for native tools.

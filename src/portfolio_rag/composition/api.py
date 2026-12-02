@@ -5,7 +5,9 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from functools import partial
 
+import httpx
 from fastapi import FastAPI
+from openai import AsyncOpenAI
 from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
@@ -15,25 +17,34 @@ from portfolio_rag.application import IdentityResolver, IdentityVerifier
 from portfolio_rag.application.services import (
     AnswerMessageService,
     ResolveIdentityService,
+    RetrieveEvidenceService,
 )
 from portfolio_rag.composition.database_url import resolve_database_url
 from portfolio_rag.infrastructure.auth import AlbCognitoIdentityVerifier
-from portfolio_rag.infrastructure.db import Database, DbIdentityRepository
+from portfolio_rag.infrastructure.db import (
+    Database,
+    DbIdentityRepository,
+    DbRetrievalRepository,
+)
+from portfolio_rag.infrastructure.providers.answers import OpenAIAnswerGenerator
+from portfolio_rag.infrastructure.providers.embeddings import OpenAIEmbedder
 
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def _lifespan(
-    application: FastAPI, *, database: Database | None
+    application: FastAPI, *, database: Database | None, openai: AsyncOpenAI | None
 ) -> AsyncGenerator[None, None]:
-    """Release process-owned database connections on shutdown.
+    """Release process-owned provider and database connections on shutdown.
 
     Args:
         application:
             FastAPI instance passed by the lifespan hook.
         database:
             Process-owned database to dispose, if one was created.
+        openai:
+            Process-owned provider client, if configured.
 
     Yields:
         Control to FastAPI until shutdown.
@@ -41,8 +52,12 @@ async def _lifespan(
     try:
         yield
     finally:
-        if database is not None:
-            await database.dispose()
+        try:
+            if openai is not None:
+                await openai.close()
+        finally:
+            if database is not None:
+                await database.dispose()
 
 
 def create_app(
@@ -50,6 +65,7 @@ def create_app(
     readiness_probe: ReadinessProbe | None = None,
     identity_verifier: IdentityVerifier | None = None,
     identity_resolver: IdentityResolver | None = None,
+    answer_message_service: AnswerMessageService | None = None,
 ) -> FastAPI:
     """Create the API application with its process-level dependencies.
 
@@ -62,6 +78,8 @@ def create_app(
             Optional credential verifier used by authentication boundary tests.
         identity_resolver:
             Optional internal identity resolver used by boundary tests.
+        answer_message_service:
+            Optional message use case for boundary tests.
 
     Returns:
         Configured FastAPI application.
@@ -117,11 +135,31 @@ def create_app(
                 DbIdentityRepository(database.sessions)
             )
 
+    openai = None
+    key = api_settings.openai_api_key
+    if (
+        answer_message_service is None
+        and database is not None
+        and key
+        and key.get_secret_value().strip()
+    ):
+        transport = httpx.AsyncClient(follow_redirects=False)
+        openai = AsyncOpenAI(
+            api_key=key.get_secret_value(), http_client=transport, max_retries=0
+        )
+        answer_message_service = AnswerMessageService(
+            RetrieveEvidenceService(
+                DbRetrievalRepository(database.sessions),
+                OpenAIEmbedder(key, timeout_seconds=5.0, async_http_client=transport),
+            ),
+            OpenAIAnswerGenerator(openai),
+        )
+
     return build_app(
         settings=api_settings,
-        answer_message_service=AnswerMessageService(),
+        answer_message_service=answer_message_service,
         readiness_probe=readiness_probe,
         identity_verifier=identity_verifier,
         identity_resolver=identity_resolver,
-        lifespan=partial(_lifespan, database=database),
+        lifespan=partial(_lifespan, database=database, openai=openai),
     )

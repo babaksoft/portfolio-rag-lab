@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from portfolio_rag.application import AnswerMessageResult
+
 
 class MessageRequest(BaseModel):
     """Validated request to answer one user message.
@@ -42,24 +44,14 @@ class MessageRequest(BaseModel):
         return value
 
 
-class MessageResponse(BaseModel):
+class MessageResponse(AnswerMessageResult):
     """API response for one user message.
 
     Attributes:
-        answer:
-            User-visible answer produced by the use case.
-        is_placeholder:
-            Signals that the response is not a factual portfolio answer.
         correlation_id:
             Opaque identifier for tracing this request across processes.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    answer: str = Field(description="User-visible answer produced by the use case.")
-    is_placeholder: Literal[True] = Field(
-        description="Signals that the response is not a factual portfolio answer."
-    )
     correlation_id: str = Field(
         min_length=1,
         max_length=64,

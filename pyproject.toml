@@ -32,9 +32,13 @@ retrieval = [
   "llama-index-core==0.14.24",
   "llama-index-embeddings-openai>=0.7,<0.8",
 ]
+serving = [
+  { include-group = "retrieval" },
+  "openai>=2.54,<3",
+]
 dev = [
   { include-group = "corpus" },
-  { include-group = "retrieval" },
+  { include-group = "serving" },
   "mypy>=1.15",
   "pytest>=8.3",
   "ruff>=0.11",

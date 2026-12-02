@@ -1,4 +1,4 @@
-"""Streamlit entry point for the local walking skeleton."""
+"""Streamlit entry point for the portfolio assistant."""
 
 import logging
 
@@ -13,18 +13,17 @@ logger = logging.getLogger(__name__)
 
 
 def run() -> None:
-    """Render the message form and display the backend placeholder."""
+    """Render the message form and display answers and their evidence."""
     configure_structured_logging(service="portfolio-rag-ui")
     st.set_page_config(page_title="Portfolio Retrieval Lab", page_icon="🔎")
     st.title("Portfolio Retrieval Lab")
-    st.caption("Phase 0 walking skeleton — responses are placeholders, not facts.")
 
     identity_assertion = st.context.headers.get("X-Amzn-Oidc-Data")
     access_token = st.context.headers.get("X-Amzn-Oidc-AccessToken")
     if identity_assertion is not None:
         st.html('<a href="/auth/logout" target="_self">Sign out</a>')
 
-    message = st.chat_input("Ask about the portfolio")
+    message = st.chat_input("Ask about the portfolio", max_chars=2048)
     if message is None:
         return
 
@@ -50,8 +49,22 @@ def run() -> None:
             )
         except ApiClientError as error:
             st.error(error.user_message)
+            st.caption(f"Request ID: {error.correlation_id}")
             return
-        st.warning(result.answer)
+
+        if result.status == "abstained":
+            st.info(result.answer)
+            return
+
+        st.text(result.answer)
+        for citation in result.citations:
+            with st.expander(f"[{citation.chunk_id}] {citation.source_id}"):
+                st.text(citation.text)
+                st.caption(
+                    f"Corpus version: {citation.corpus_version} · "
+                    f"Markdown lines {citation.start_line} to {citation.end_line} (inclusive)"
+                )
+                st.link_button("Upstream provenance", str(citation.origin_url))
 
 
 run()

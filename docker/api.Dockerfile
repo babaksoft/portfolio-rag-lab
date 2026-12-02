@@ -13,7 +13,7 @@ COPY --from=uv /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 
-RUN uv sync --locked --no-dev --no-editable
+RUN uv sync --locked --no-dev --group serving --no-editable
 
 FROM python:3.12.16-slim-bookworm AS runtime
 
