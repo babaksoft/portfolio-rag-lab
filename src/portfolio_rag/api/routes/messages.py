@@ -48,15 +48,15 @@ class _MessageRoute(APIRoute):
                 async with asyncio.timeout(_MESSAGE_TIMEOUT_SECONDS):
                     return await handle(request)
             except TimeoutError:
-                return _message_error("message_timeout", 504)
+                return _message_error(request, "message_timeout", 504)
             except AnswerError as error:
                 match error.code:
                     case "provider_timeout":
-                        return _message_error(error.code, 504)
+                        return _message_error(request, error.code, 504)
                     case "invalid_answer":
-                        return _message_error(error.code, 502)
+                        return _message_error(request, error.code, 502)
                     case _:
-                        return _message_error(error.code, 503)
+                        return _message_error(request, error.code, 503)
 
         return handle_message
 
@@ -64,10 +64,12 @@ class _MessageRoute(APIRoute):
 router = APIRouter(prefix="/v1/messages", tags=["messages"], route_class=_MessageRoute)
 
 
-def _message_error(code: str, status: int) -> JSONResponse:
+def _message_error(request: Request, code: str, status: int) -> JSONResponse:
     """Log the failure category and return safe correlated diagnostics.
 
     Args:
+        request:
+            Request on which to record the bounded failure category.
         code:
             Stable code for the message failure.
         status:
@@ -76,6 +78,7 @@ def _message_error(code: str, status: int) -> JSONResponse:
     Returns:
         Safe correlated HTTP error response.
     """
+    request.state.message_error_code = code
     logger.warning(
         "Message request failed",
         extra={"event": "message_failed", "error_code": code, "outcome": "failure"},

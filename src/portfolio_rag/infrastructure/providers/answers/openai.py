@@ -11,6 +11,7 @@ from openai import APIError, APITimeoutError, AsyncOpenAI
 from openai.types.responses import ResponseFormatTextJSONSchemaConfigParam
 from pydantic import ValidationError
 
+from portfolio_rag import operation_span, record_span_outcome
 from portfolio_rag.application import (
     AnswerError,
     GeneratedAnswer,
@@ -117,41 +118,55 @@ class OpenAIAnswerGenerator:
             "requested_model": _MODEL,
             "outcome": "failure",
         }
-        try:
-            async with asyncio.timeout(_GENERATION_TIMEOUT_SECONDS):
-                response = await self._client.responses.create(
-                    model=_MODEL,
-                    reasoning={"effort": "low"},
-                    instructions=_INSTRUCTIONS,
-                    input=prompt,
-                    text={"format": _FORMAT},
-                    max_output_tokens=_MAX_OUTPUT_TOKENS,
-                    store=False,
-                    timeout=_GENERATION_TIMEOUT_SECONDS,
+        with operation_span("generate answer", inference_kind="LLM") as span:
+            span.set_attribute("llm.model_name", _MODEL)
+            try:
+                async with asyncio.timeout(_GENERATION_TIMEOUT_SECONDS):
+                    response = await self._client.responses.create(
+                        model=_MODEL,
+                        reasoning={"effort": "low"},
+                        instructions=_INSTRUCTIONS,
+                        input=prompt,
+                        text={"format": _FORMAT},
+                        max_output_tokens=_MAX_OUTPUT_TOKENS,
+                        store=False,
+                        timeout=_GENERATION_TIMEOUT_SECONDS,
+                    )
+
+                if _MODEL_ID_PATTERN.fullmatch(response.model):
+                    telemetry["returned_model"] = response.model
+                if response.usage is not None:
+                    telemetry["input_tokens"] = response.usage.input_tokens
+                    telemetry["output_tokens"] = response.usage.output_tokens
+                    span.set_attribute(
+                        "llm.token_count.prompt", response.usage.input_tokens
+                    )
+                    span.set_attribute(
+                        "llm.token_count.completion", response.usage.output_tokens
+                    )
+                if response.status != "completed" or response.model != _MODEL:
+                    raise AnswerError("invalid_answer")
+
+                proposal = ProposedAnswer.model_validate_json(
+                    response.output_text, strict=True
                 )
-
-            if _MODEL_ID_PATTERN.fullmatch(response.model):
-                telemetry["returned_model"] = response.model
-            if response.usage is not None:
-                telemetry["input_tokens"] = response.usage.input_tokens
-                telemetry["output_tokens"] = response.usage.output_tokens
-            if response.status != "completed" or response.model != _MODEL:
-                raise AnswerError("invalid_answer")
-
-            proposal = ProposedAnswer.model_validate_json(
-                response.output_text, strict=True
-            )
-            telemetry["outcome"] = proposal.status
-            return GeneratedAnswer(proposal=proposal, excerpt_count=excerpt_count)
-        except (TimeoutError, APITimeoutError):
-            telemetry.update(outcome="timeout", error_code="provider_timeout")
-            raise AnswerError("provider_timeout") from None
-        except APIError:
-            telemetry["error_code"] = "provider_unavailable"
-            raise AnswerError("provider_unavailable") from None
-        except (AnswerError, ValidationError):
-            telemetry["error_code"] = "invalid_answer"
-            raise AnswerError("invalid_answer") from None
-        finally:
-            telemetry["duration_ms"] = round((perf_counter() - started) * 1000, 2)
-            logger.info("Generation finished", extra=telemetry)
+                telemetry["outcome"] = proposal.status
+                return GeneratedAnswer(proposal=proposal, excerpt_count=excerpt_count)
+            except (TimeoutError, APITimeoutError):
+                telemetry.update(outcome="timeout", error_code="provider_timeout")
+                raise AnswerError("provider_timeout") from None
+            except APIError:
+                telemetry["error_code"] = "provider_unavailable"
+                raise AnswerError("provider_unavailable") from None
+            except (AnswerError, ValidationError):
+                telemetry["error_code"] = "invalid_answer"
+                raise AnswerError("invalid_answer") from None
+            finally:
+                error_code = telemetry.get("error_code")
+                record_span_outcome(
+                    span,
+                    str(telemetry["outcome"]),
+                    error_code=error_code if isinstance(error_code, str) else None,
+                )
+                telemetry["duration_ms"] = round((perf_counter() - started) * 1000, 2)
+                logger.info("Generation finished", extra=telemetry)

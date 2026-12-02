@@ -39,6 +39,8 @@ services:
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       PORTFOLIO_RAG_API_DATABASE_URL: postgresql+asyncpg://portfolio_rag:portfolio_rag@db:5432/portfolio_rag
+      PORTFOLIO_RAG_API_METRICS_ENABLED: "true"
+      PORTFOLIO_RAG_TRACE_ENDPOINT: ${PORTFOLIO_RAG_COMPOSE_TRACE_ENDPOINT:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -55,6 +57,7 @@ services:
     environment:
       PORTFOLIO_RAG_UI_API_BASE_URL: http://api:8000
       PORTFOLIO_RAG_UI_API_TIMEOUT_SECONDS: "25"
+      PORTFOLIO_RAG_TRACE_ENDPOINT: ${PORTFOLIO_RAG_COMPOSE_TRACE_ENDPOINT:-}
     depends_on:
       api:
         condition: service_healthy
@@ -62,6 +65,59 @@ services:
       - "127.0.0.1:${PORTFOLIO_RAG_UI_PORT:-8501}:8501"
     stop_grace_period: 10s
 
+  phoenix:
+    image: arizephoenix/phoenix:20.1.0
+    pull_policy: missing
+    profiles: [observability]
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/data
+      PHOENIX_DEFAULT_RETENTION_POLICY_DAYS: "7"
+    healthcheck:
+      test: ["CMD", "/usr/bin/python3.13", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:6006/healthz', timeout=1).read()"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    ports:
+      - "127.0.0.1:${PORTFOLIO_RAG_PHOENIX_PORT:-6006}:6006"
+    volumes:
+      - phoenix-data:/mnt/data
+
+  prometheus:
+    image: dhi.io/prometheus:3.11
+    pull_policy: missing
+    profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/var/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:${PORTFOLIO_RAG_PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./docker/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/var/prometheus
+
+  grafana:
+    image: dhi.io/grafana:13-debian13-dev
+    pull_policy: missing
+    profiles: [observability]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    ports:
+      - "127.0.0.1:${PORTFOLIO_RAG_GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./docker/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/observability/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
 volumes:
   postgres-data:
+  phoenix-data:
+  prometheus-data:
+  grafana-data:
 

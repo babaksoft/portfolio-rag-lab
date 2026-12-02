@@ -8,7 +8,8 @@ from llama_index.embeddings.openai import OpenAIEmbedding  # type: ignore[import
 from openai import APIError, APITimeoutError
 from pydantic import SecretStr
 
-from portfolio_rag.application import EMBEDDING_DIMENSIONS, AnswerError
+from portfolio_rag import operation_span, record_span_outcome
+from portfolio_rag.application import EMBEDDING_DIMENSIONS, AnswerError, AnswerErrorCode
 
 _MODEL = "text-embedding-3-small"
 
@@ -81,10 +82,21 @@ class OpenAIEmbedder:
             AnswerError:
                 OpenAI failed to produce the embedding within the query deadline.
         """
-        try:
-            async with asyncio.timeout(self._timeout_seconds):
-                return cast(list[float], await self._client.aget_query_embedding(query))
-        except (TimeoutError, APITimeoutError):
-            raise AnswerError("provider_timeout") from None
-        except APIError:
-            raise AnswerError("provider_unavailable") from None
+        with operation_span("embed query", inference_kind="EMBEDDING") as span:
+            span.set_attribute("embedding.model_name", _MODEL)
+            outcome = "failure"
+            error_code: AnswerErrorCode | None = None
+            try:
+                async with asyncio.timeout(self._timeout_seconds):
+                    vector = await self._client.aget_query_embedding(query)
+                outcome = "success"
+                return cast(list[float], vector)
+            except (TimeoutError, APITimeoutError):
+                outcome = "timeout"
+                error_code = "provider_timeout"
+                raise AnswerError(error_code) from None
+            except APIError:
+                error_code = "provider_unavailable"
+                raise AnswerError(error_code) from None
+            finally:
+                record_span_outcome(span, outcome, error_code=error_code)

@@ -6,6 +6,7 @@ from typing import Literal, Self
 from uuid import uuid4
 
 import httpx
+from opentelemetry.trace import Span, SpanKind, Tracer
 from pydantic import (
     AnyHttpUrl,
     BaseModel,
@@ -15,6 +16,7 @@ from pydantic import (
     model_validator,
 )
 
+from portfolio_rag import inject_traceparent, record_span_outcome, request_span
 from portfolio_rag.ui.settings import UiSettings
 
 CORRELATION_HEADER = "X-Correlation-ID"
@@ -144,6 +146,8 @@ class PortfolioApiClient:
         self,
         settings: UiSettings,
         transport: httpx.BaseTransport | None = None,
+        *,
+        tracer: Tracer | None = None,
     ) -> None:
         """Initialize the client from process settings and an optional transport.
 
@@ -152,10 +156,13 @@ class PortfolioApiClient:
                 UI configuration providing the backend URL and request timeout.
             transport:
                 Optional HTTP transport override, primarily for in-process tests.
+            tracer:
+                Process tracer used for the backend call, if configured.
         """
-        self._base_url = str(settings.api_base_url).rstrip("/")
-        self._timeout_seconds = settings.api_timeout_seconds
-        self._transport = transport
+        self._base_url: str = str(settings.api_base_url).rstrip("/")
+        self._timeout_seconds: float = settings.api_timeout_seconds
+        self._transport: httpx.BaseTransport | None = transport
+        self._tracer: Tracer | None = tracer
 
     def answer_message(
         self,
@@ -185,9 +192,56 @@ class PortfolioApiClient:
                 If the backend is unavailable or violates its contract.
         """
         request_correlation_id = correlation_id or str(uuid4())
+        with request_span(
+            "submit message", self._tracer, SpanKind.CLIENT, request_correlation_id
+        ) as span:
+            try:
+                result = self._send_message(
+                    message,
+                    request_correlation_id,
+                    identity_assertion,
+                    access_token,
+                    span,
+                )
+            except ApiClientError as error:
+                record_span_outcome(span, "failure", error_code=error.code)
+                raise
+            record_span_outcome(span, "success")
+            return result
+
+    def _send_message(
+        self,
+        message: str,
+        request_correlation_id: str,
+        identity_assertion: str | None,
+        access_token: str | None,
+        span: Span,
+    ) -> MessageResult:
+        """Submit a message and validate the response before completing its span.
+
+        Args:
+            message:
+                Text to submit to the API.
+            request_correlation_id:
+                Request identifier shared with the API.
+            identity_assertion:
+                Optional signed ALB user-claims assertion.
+            access_token:
+                Optional signed Cognito access token.
+            span:
+                Span describing the send and response validation.
+
+        Returns:
+            Validated message result.
+
+        Raises:
+            ApiClientError:
+                The backend request or response validation failed.
+        """
         started_at = perf_counter()
         payload = _MessagePayload(message=message)
         headers = {CORRELATION_HEADER: request_correlation_id}
+        inject_traceparent(headers)
         if identity_assertion is not None:
             headers[IDENTITY_ASSERTION_HEADER] = identity_assertion
         if access_token is not None:
@@ -204,6 +258,7 @@ class PortfolioApiClient:
                     json=payload.model_dump(mode="json"),
                     headers=headers,
                 )
+                span.set_attribute("http.response.status_code", response.status_code)
                 response.raise_for_status()
         except httpx.RequestError as error:
             _log_failure(request_correlation_id, "backend_unavailable", started_at)
@@ -248,16 +303,17 @@ class PortfolioApiClient:
                 request_correlation_id,
             ) from error
 
-        logger.info(
-            "backend_request_completed",
-            extra={
-                "event": "backend_request_completed",
-                "correlation_id": request_correlation_id,
-                "duration_ms": round((perf_counter() - started_at) * 1000, 2),
-                "http_status": response.status_code,
-                "outcome": "success",
-            },
-        )
+        if not span.is_recording():
+            logger.info(
+                "backend_request_completed",
+                extra={
+                    "event": "backend_request_completed",
+                    "correlation_id": request_correlation_id,
+                    "duration_ms": round((perf_counter() - started_at) * 1000, 2),
+                    "http_status": response.status_code,
+                    "outcome": "success",
+                },
+            )
         return result
 
 

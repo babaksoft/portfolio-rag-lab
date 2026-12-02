@@ -1,5 +1,6 @@
 """Construct and manage the API runtime dependencies."""
 
+import asyncio
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -8,6 +9,7 @@ from functools import partial
 import httpx
 from fastapi import FastAPI
 from openai import AsyncOpenAI
+from opentelemetry.sdk.trace import TracerProvider
 from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
@@ -28,13 +30,18 @@ from portfolio_rag.infrastructure.db import (
 )
 from portfolio_rag.infrastructure.providers.answers import OpenAIAnswerGenerator
 from portfolio_rag.infrastructure.providers.embeddings import OpenAIEmbedder
+from portfolio_rag.infrastructure.telemetry import TraceSettings, create_trace_provider
 
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def _lifespan(
-    application: FastAPI, *, database: Database | None, openai: AsyncOpenAI | None
+    application: FastAPI,
+    *,
+    database: Database | None,
+    openai: AsyncOpenAI | None,
+    trace_provider: TracerProvider | None,
 ) -> AsyncGenerator[None, None]:
     """Release process-owned provider and database connections on shutdown.
 
@@ -45,6 +52,8 @@ async def _lifespan(
             Process-owned database to dispose, if one was created.
         openai:
             Process-owned provider client, if configured.
+        trace_provider:
+            Trace provider to flush and release at shutdown, if configured.
 
     Yields:
         Control to FastAPI until shutdown.
@@ -56,8 +65,12 @@ async def _lifespan(
             if openai is not None:
                 await openai.close()
         finally:
-            if database is not None:
-                await database.dispose()
+            try:
+                if database is not None:
+                    await database.dispose()
+            finally:
+                if trace_provider is not None:
+                    await asyncio.to_thread(trace_provider.shutdown)
 
 
 def create_app(
@@ -91,6 +104,7 @@ def create_app(
     """
     try:
         api_settings = settings or ApiSettings()
+        trace_settings = TraceSettings()
     except (SettingsError, ValidationError):
         configure_structured_logging(service="portfolio-rag-api")
         logger.error(
@@ -155,11 +169,24 @@ def create_app(
             OpenAIAnswerGenerator(openai),
         )
 
+    trace_provider = None
+    if trace_settings.trace_endpoint is not None:
+        trace_provider = create_trace_provider(
+            str(trace_settings.trace_endpoint),
+            api_settings.service_name,
+            shutdown_on_exit=False,
+        )
+
     return build_app(
         settings=api_settings,
         answer_message_service=answer_message_service,
         readiness_probe=readiness_probe,
         identity_verifier=identity_verifier,
         identity_resolver=identity_resolver,
-        lifespan=partial(_lifespan, database=database, openai=openai),
+        lifespan=partial(
+            _lifespan, database=database, openai=openai, trace_provider=trace_provider
+        ),
+        tracer=trace_provider.get_tracer(__name__)
+        if trace_provider is not None
+        else None,
     )

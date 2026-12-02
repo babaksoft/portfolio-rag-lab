@@ -47,6 +47,8 @@ class ApiSettings(BaseSettings):
             Public application URL allowed as the Cognito logout destination.
         openai_api_key:
             Optional OpenAI credential for serving portfolio messages.
+        metrics_enabled:
+            Whether the API serves the local Prometheus scrape endpoint.
         log_level:
             Minimum severity emitted by application structured logging.
     """
@@ -165,6 +167,10 @@ class ApiSettings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
         default="INFO",
         description="Minimum severity emitted by application structured logging.",
+    )
+    metrics_enabled: bool = Field(
+        default=False,
+        description="Enable the Prometheus scrape endpoint on the API listener.",
     )
 
     @model_validator(mode="after")

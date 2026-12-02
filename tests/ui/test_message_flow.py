@@ -8,6 +8,10 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 import pytest
 from openai import AsyncOpenAI
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import SpanKind, StatusCode
 from streamlit.testing.v1 import AppTest
 
 from portfolio_rag.application import EvidenceChunk, IndexSpecification, RankedEvidence
@@ -72,6 +76,7 @@ def _provider_response(scenario: str) -> httpx.Response:
     [
         ("answered", 200, None),
         ("abstained", 200, None),
+        ("empty", 200, None),
         ("invalid_citation", 502, "invalid_answer"),
         ("malformed", 502, "invalid_answer"),
         ("provider_failure", 503, "provider_unavailable"),
@@ -86,7 +91,7 @@ def test_streamlit_message_flow(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Exercise UI-to-API behavior and keep provider diagnostics out of errors.
+    """Exercise the message flow, trace lineage, and metrics using synthetic data.
 
     Args:
         scenario:
@@ -118,7 +123,7 @@ def test_streamlit_message_flow(
     )
     repository = Mock(
         find_index=AsyncMock(return_value=None if scenario == "no_index" else index),
-        rank=AsyncMock(return_value=evidence),
+        rank=AsyncMock(return_value=() if scenario == "empty" else evidence),
     )
     vector = [1.0] + [0.0] * 1535
     embedder = Mock(model_id="fake", embed_query=AsyncMock(return_value=vector))
@@ -132,8 +137,21 @@ def test_streamlit_message_flow(
     answer = AnswerMessageService(
         RetrieveEvidenceService(repository, embedder), OpenAIAnswerGenerator(openai)
     )
-    app = create_app(readiness_probe=Mock(), answer_message_service=answer)
+    span_exporter = InMemorySpanExporter()
+    trace_provider = TracerProvider(shutdown_on_exit=False)
+    trace_provider.add_span_processor(SimpleSpanProcessor(span_exporter))
+    with monkeypatch.context() as environment:
+        environment.setenv(
+            "PORTFOLIO_RAG_TRACE_ENDPOINT", "http://localhost:6006/v1/traces"
+        )
+        environment.setenv("PORTFOLIO_RAG_API_METRICS_ENABLED", "true")
+        environment.setattr(
+            "portfolio_rag.composition.api.create_trace_provider",
+            Mock(return_value=trace_provider),
+        )
+        app = create_app(readiness_probe=Mock(), answer_message_service=answer)
     responses: list[httpx.Response] = []
+    scrapes: list[str] = []
 
     async def _send(request: httpx.Request) -> httpx.Response:
         """Send a UI request to the in-process API.
@@ -149,12 +167,16 @@ def test_streamlit_message_flow(
             openai,
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as backend,
         ):
-            return await backend.request(
+            response = await backend.request(
                 request.method,
                 request.url,
                 headers=request.headers,
                 content=request.content,
             )
+            scrape = await backend.get("http://testserver/metrics")
+            scrape.raise_for_status()
+            scrapes.append(scrape.text)
+            return response
 
     def _forward(request: httpx.Request) -> httpx.Response:
         """Bridge the synchronous UI transport to the API's async transport.
@@ -172,13 +194,20 @@ def test_streamlit_message_flow(
             response.status_code, headers=response.headers, content=response.content
         )
 
-    client = PortfolioApiClient(UiSettings(), transport=httpx.MockTransport(_forward))
+    client = PortfolioApiClient(
+        UiSettings(),
+        transport=httpx.MockTransport(_forward),
+        tracer=trace_provider.get_tracer("test-ui"),
+    )
     monkeypatch.setattr(
         "portfolio_rag.ui.PortfolioApiClient", Mock(return_value=client)
     )
     ui = AppTest.from_file(str(_UI)).run()
     ui.chat_input[0].set_value("How are accepted changes stored?").run()
     (response,) = responses
+    (scrape,) = scrapes
+    spans = {span.name: span for span in span_exporter.get_finished_spans()}
+    trace_provider.shutdown()
     correlation_id = response.request.headers["X-Correlation-ID"]
 
     # Inspect the actual response consumed by the UI without issuing a second message.
@@ -196,9 +225,52 @@ def test_streamlit_message_flow(
     assert response.json()["correlation_id"] == correlation_id
     assert not ui.exception
     repository.find_index.assert_awaited_once_with(None)
+    server, client_span = spans["POST /v1/messages"], spans["submit message"]
+    retrieval_span = spans["retrieve evidence"]
+    assert server.kind == SpanKind.SERVER and client_span.kind == SpanKind.CLIENT
+    assert server.parent is not None and client_span.context is not None
+    assert server.parent.span_id == client_span.context.span_id
+    assert server.context is not None and retrieval_span.parent is not None
+    assert retrieval_span.parent.span_id == server.context.span_id
+    assert completed["trace_id"] == f"{server.context.trace_id:032x}"
+    assert server.attributes is not None and client_span.attributes is not None
+    assert server.attributes["correlation_id"] == correlation_id
+    assert client_span.attributes["outcome"] == (
+        "success" if http_status == 200 else "failure"
+    )
+    assert server.status.status_code == (
+        StatusCode.UNSET if http_status == 200 else StatusCode.ERROR
+    )
+    assert retrieval_span.attributes is not None
+    assert retrieval_span.attributes["outcome"] == {
+        "no_index": "failure",
+        "empty": "empty",
+    }.get(scenario, "success")
+    assert all(not span.events and span.end_time is not None for span in spans.values())
+    assert "backend_request_completed" not in logs
+    assert "retrieval_completed" not in logs
+    assert (
+        f'portfolio_rag_message_requests_total{{status_class="{http_status // 100}xx"}} 1.0'
+        in scrape
+    )
+    assert "portfolio_rag_message_request_duration_seconds_count 1.0" in scrape
+    timeout_count = float(scenario == "provider_timeout")
+    assert f"portfolio_rag_provider_timeouts_total {timeout_count}" in scrape
+    exported = "".join(span.to_json() for span in spans.values()) + scrape
+    for private_value in (
+        _EXCERPT,
+        "How are accepted changes stored?",
+        "private",
+        "synthetic-key",
+        _ORIGIN,
+    ):
+        assert private_value not in exported
 
     if scenario == "no_index":
         embedder.embed_query.assert_not_awaited()
+        provider.assert_not_called()
+    elif scenario == "empty":
+        embedder.embed_query.assert_awaited_once()
         provider.assert_not_called()
     else:
         embedder.embed_query.assert_awaited_once_with(
@@ -225,6 +297,8 @@ def test_streamlit_message_flow(
             assert generation["returned_model"] == _MODEL
             assert generation["input_tokens"] == 235
             assert generation["output_tokens"] == 28
+            assert spans["generate answer"].attributes is not None
+            assert spans["generate answer"].attributes["llm.token_count.prompt"] == 235
 
     if error_code is not None:
         assert response.json()["code"] == error_code
@@ -240,7 +314,7 @@ def test_streamlit_message_flow(
         )
         assert "private" not in logs
         assert not ui.expander
-    elif scenario == "abstained":
+    elif scenario in {"abstained", "empty"}:
         assert "enough evidence" in ui.info[0].value
         assert not ui.expander
     else:

@@ -3,13 +3,29 @@
 import logging
 
 import streamlit as st
+from opentelemetry.trace import Tracer
 from pydantic import ValidationError
 from pydantic_settings import SettingsError
 
 from portfolio_rag import configure_structured_logging
+from portfolio_rag.infrastructure.telemetry import TraceSettings, create_trace_provider
 from portfolio_rag.ui import ApiClientError, PortfolioApiClient, UiSettings
 
 logger = logging.getLogger(__name__)
+
+
+@st.cache_resource
+def _get_tracer(endpoint: str) -> Tracer:
+    """Share one trace exporter across Streamlit sessions and reruns.
+
+    Args:
+        endpoint:
+            Full OTLP/HTTP trace ingestion URL.
+
+    Returns:
+        Tracer for the Streamlit process.
+    """
+    return create_trace_provider(endpoint, "portfolio-rag-ui").get_tracer(__name__)
 
 
 def run() -> None:
@@ -32,7 +48,10 @@ def run() -> None:
 
     with st.chat_message("assistant"):
         try:
-            client = PortfolioApiClient(UiSettings())
+            settings = UiSettings()
+            endpoint = TraceSettings().trace_endpoint
+            tracer = _get_tracer(str(endpoint)) if endpoint is not None else None
+            client = PortfolioApiClient(settings, tracer=tracer)
         except (SettingsError, ValidationError):
             logger.error(
                 "UI configuration is invalid",
