@@ -3,6 +3,7 @@
 import logging
 from time import perf_counter
 
+from portfolio_rag import operation_span, record_span_outcome
 from portfolio_rag.application.retrieval import (
     DEFAULT_TOP_K,
     MAX_TOP_K,
@@ -58,33 +59,36 @@ class RetrieveEvidenceService:
 
         started = perf_counter()
         outcome = "failure"
-        try:
-            index = await self._repository.find_index(index_id)
-            if index is None:
-                raise RetrievalIndexUnavailableError(
-                    "Requested retrieval index is unavailable"
-                )
-            if index.embedding_model != self._embedder.model_id:
-                raise RetrievalIndexUnavailableError(
-                    "Query embedder differs from the selected index model"
-                )
-
-            vector = await self._embedder.embed_query(query)
+        with operation_span("retrieve evidence", inference_kind="RETRIEVER") as span:
             try:
-                validate_embedding(vector)
-            except ValueError:
-                raise InvalidQueryEmbeddingError(
-                    "The query vector is invalid"
-                ) from None
-            evidence = await self._repository.rank(index.index_id, vector, top_k)
-            outcome = "success" if evidence else "empty"
-            return RetrievalResult(index=index, evidence=evidence)
-        finally:
-            logger.info(
-                "Retrieval finished",
-                extra={
-                    "event": "retrieval_completed",
-                    "duration_ms": round((perf_counter() - started) * 1000, 2),
-                    "outcome": outcome,
-                },
-            )
+                index = await self._repository.find_index(index_id)
+                if index is None:
+                    raise RetrievalIndexUnavailableError(
+                        "Requested retrieval index is unavailable"
+                    )
+                if index.embedding_model != self._embedder.model_id:
+                    raise RetrievalIndexUnavailableError(
+                        "Query embedder differs from the selected index model"
+                    )
+
+                vector = await self._embedder.embed_query(query)
+                try:
+                    validate_embedding(vector)
+                except ValueError:
+                    raise InvalidQueryEmbeddingError(
+                        "The query vector is invalid"
+                    ) from None
+                evidence = await self._repository.rank(index.index_id, vector, top_k)
+                outcome = "success" if evidence else "empty"
+                return RetrievalResult(index=index, evidence=evidence)
+            finally:
+                record_span_outcome(span, outcome)
+                if not span.is_recording():
+                    logger.info(
+                        "Retrieval finished",
+                        extra={
+                            "event": "retrieval_completed",
+                            "duration_ms": round((perf_counter() - started) * 1000, 2),
+                            "outcome": outcome,
+                        },
+                    )

@@ -5,6 +5,7 @@ from contextlib import AbstractAsyncContextManager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from opentelemetry.trace import Tracer
 
 from portfolio_rag.api.correlation import propagate_correlation_id
 from portfolio_rag.api.errors import (
@@ -12,6 +13,7 @@ from portfolio_rag.api.errors import (
     handle_access_denied,
     handle_validation_error,
 )
+from portfolio_rag.api.metrics import MessageMetrics
 from portfolio_rag.api.readiness import ReadinessProbe
 from portfolio_rag.api.routes import auth_router, health_router, messages_router
 from portfolio_rag.api.settings import ApiSettings
@@ -27,6 +29,7 @@ def build_app(
     identity_verifier: IdentityVerifier | None,
     identity_resolver: IdentityResolver | None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]],
+    tracer: Tracer | None = None,
 ) -> FastAPI:
     """Register the HTTP boundary with its supplied dependencies.
 
@@ -43,6 +46,8 @@ def build_app(
             Internal identity resolver used when authentication is enabled.
         lifespan:
             Context manager for the process-owned dependencies.
+        tracer:
+            Process tracer used for message requests, if configured.
 
     Returns:
         Configured FastAPI application.
@@ -58,6 +63,14 @@ def build_app(
     application.state.readiness_probe = readiness_probe
     application.state.identity_verifier = identity_verifier
     application.state.identity_resolver = identity_resolver
+    application.state.tracer = tracer
+    application.state.message_metrics = None
+    if settings.metrics_enabled:
+        metrics = MessageMetrics()
+        application.state.message_metrics = metrics
+        application.add_api_route(
+            "/metrics", metrics.scrape, methods=["GET"], include_in_schema=False
+        )
 
     application.middleware("http")(propagate_correlation_id)
     application.add_exception_handler(RequestValidationError, handle_validation_error)

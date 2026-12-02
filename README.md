@@ -53,6 +53,18 @@ launch date exercises abstention. API liveness and database readiness are
 available at `/health/live` and `/health/ready`. Streamlit exposes its process
 health at `/_stcore/health`.
 
+To trace native runs, start Phoenix alongside the database and set
+`PORTFOLIO_RAG_TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces` in the local
+`.env` or in both process environments before starting the API and Streamlit.
+
+```sh
+docker compose up -d --wait db phoenix
+```
+
+Open Phoenix at <http://127.0.0.1:6006> and select the `default` project.
+The [containerized observability setup](#containerized-observability) adds
+Prometheus collection and a Grafana dashboard.
+
 Run the complete local check suite with:
 
 ```sh
@@ -80,6 +92,43 @@ boundary checks. PostgreSQL is exposed at `127.0.0.1:5432` for native tools.
 All published ports bind only to the loopback interface. If a default port is
 occupied, set `PORTFOLIO_RAG_DATABASE_PORT`, `PORTFOLIO_RAG_API_PORT`, or
 `PORTFOLIO_RAG_UI_PORT` for the Compose command.
+
+### Containerized observability
+
+The `observability` profile starts Phoenix, Prometheus, and Grafana alongside the
+application. Compose reuses local copies of `arizephoenix/phoenix:20.1.0`,
+`dhi.io/prometheus:3.11`, and `dhi.io/grafana:13-debian13-dev`. If either
+`dhi.io` image is missing, authenticate with `docker login dhi.io` before pulling.
+
+```sh
+PORTFOLIO_RAG_COMPOSE_TRACE_ENDPOINT=http://phoenix:6006/v1/traces \
+  docker compose --profile observability up -d --build --wait
+```
+
+- Open [Phoenix](http://127.0.0.1:6006) and use the API `request_completed` log's
+  `trace_id` to find the trace in the `default` project. The spans share a
+  correlation ID for standard UI requests.
+- Open the [Portfolio RAG dashboard](http://127.0.0.1:3000/d/portfolio-rag) for
+  request rate, HTTP error share, p50 and p95 latency, and provider timeouts.
+  Grafana allows anonymous viewing on its loopback port for this local setup.
+- Check [Prometheus targets](http://127.0.0.1:9090/targets) for the API scrape.
+  After a baseline scrape and a message request, try
+  `sum by (status_class) (increase(portfolio_rag_message_requests_total[5m]))`
+  and `increase(portfolio_rag_provider_timeouts_total[5m])`.
+
+All three services bind their published ports to loopback. Set
+`PORTFOLIO_RAG_PHOENIX_PORT`, `PORTFOLIO_RAG_PROMETHEUS_PORT`, or
+`PORTFOLIO_RAG_GRAFANA_PORT` to change the corresponding host port. Use the
+chosen Phoenix host port for native exporter URLs. Compose services use
+internal service addresses. Named volumes preserve local telemetry across
+container restarts. Phoenix and Prometheus retain seven days of data.
+
+Run `uv run pytest tests/ui/test_message_flow.py` for a credential-free check
+of a cited answer, controlled failures, trace correlation, and metrics. The
+test substitutes the model provider and captures spans in memory. Shut down the
+profile with `docker compose --profile observability down`.
+
+### Database migrations and container checks
 
 Alembic migrations live in the repository-root `alembic/` directory. Common
 migration operations are:

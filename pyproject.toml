@@ -21,6 +21,10 @@ dependencies = [
   "sqlalchemy[asyncio]>=2.0,<3",
   "streamlit>=1.41,<2",
   "uvicorn>=0.34,<1",
+  "opentelemetry-api>=1.40,<2",
+  "opentelemetry-sdk>=1.40,<2",
+  "opentelemetry-exporter-otlp-proto-http>=1.40,<2",
+  "prometheus-client>=0.22,<1",
 ]
 
 [dependency-groups]

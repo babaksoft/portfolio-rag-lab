@@ -46,8 +46,12 @@ aws logs filter-log-events \
   --filter-pattern "{$.correlation_id = \"$PORTFOLIO_RAG_CORRELATION_ID\"}"
 ```
 
-For a successful authenticated request, look for `backend_request_completed` in
-UI logs and `request_completed` in API logs with the same identifier. For an
+Use the API `request_completed` log as the request lookup record. When tracing
+is enabled, its `trace_id` opens the corresponding trace in Phoenix. The
+`submit message` span includes successful response validation. The
+`retrieve evidence` span records duration and success, empty, or failure.
+With tracing disabled, use `backend_request_completed` in UI logs and
+`retrieval_completed` in API logs for the equivalent timings. For an
 authentication failure, `authentication_failed` distinguishes
 `invalid_authentication`, `signing_key_fetch_failed`, and
 `signing_key_response_invalid`. If identity storage is unavailable,
