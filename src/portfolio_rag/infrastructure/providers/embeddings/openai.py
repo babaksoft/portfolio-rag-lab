@@ -1,11 +1,14 @@
 """LlamaIndex-backed OpenAI embeddings for documents and queries."""
 
+import asyncio
 from typing import cast
 
+import httpx
 from llama_index.embeddings.openai import OpenAIEmbedding  # type: ignore[import-untyped]
+from openai import APIError, APITimeoutError
 from pydantic import SecretStr
 
-from portfolio_rag.application import EMBEDDING_DIMENSIONS
+from portfolio_rag.application import EMBEDDING_DIMENSIONS, AnswerError
 
 _MODEL = "text-embedding-3-small"
 
@@ -13,19 +16,31 @@ _MODEL = "text-embedding-3-small"
 class OpenAIEmbedder:
     """Embed texts in the development baseline's OpenAI vector space."""
 
-    def __init__(self, api_key: SecretStr) -> None:
+    def __init__(
+        self,
+        api_key: SecretStr,
+        *,
+        timeout_seconds: float = 15.0,
+        async_http_client: httpx.AsyncClient | None = None,
+    ) -> None:
         """Configure a bounded OpenAI client.
 
         Args:
             api_key:
                 Credential for the OpenAI embeddings API.
+            timeout_seconds:
+                Provider timeout and total query embedding deadline in seconds.
+            async_http_client:
+                Optional HTTP client owned by the process.
         """
+        self._timeout_seconds: float = timeout_seconds
         self._client: OpenAIEmbedding = OpenAIEmbedding(
             api_key=api_key.get_secret_value(),
             model=_MODEL,
             dimensions=EMBEDDING_DIMENSIONS,
             embed_batch_size=32,
-            timeout=15.0,
+            timeout=timeout_seconds,
+            async_http_client=async_http_client,
             max_retries=0,
         )
 
@@ -61,5 +76,15 @@ class OpenAIEmbedder:
 
         Returns:
             Query embedding in the same vector space as the documents.
+
+        Raises:
+            AnswerError:
+                OpenAI failed to produce the embedding within the query deadline.
         """
-        return cast(list[float], await self._client.aget_query_embedding(query))
+        try:
+            async with asyncio.timeout(self._timeout_seconds):
+                return cast(list[float], await self._client.aget_query_embedding(query))
+        except (TimeoutError, APITimeoutError):
+            raise AnswerError("provider_timeout") from None
+        except APIError:
+            raise AnswerError("provider_unavailable") from None

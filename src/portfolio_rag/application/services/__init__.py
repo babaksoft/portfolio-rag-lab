@@ -3,10 +3,7 @@
 from portfolio_rag.application.services.activate_retrieval_index import (
     ActivateRetrievalIndexService,
 )
-from portfolio_rag.application.services.answer_message import (
-    AnswerMessageResult,
-    AnswerMessageService,
-)
+from portfolio_rag.application.services.answer_message import AnswerMessageService
 from portfolio_rag.application.services.build_retrieval_index import (
     BuildRetrievalIndexService,
 )
@@ -23,7 +20,6 @@ from portfolio_rag.application.services.retrieve_evidence import RetrieveEvidenc
 __all__ = [
     "PROMPT_REVISION",
     "ActivateRetrievalIndexService",
-    "AnswerMessageResult",
     "AnswerMessageService",
     "BuildRetrievalIndexService",
     "CorpusSummaryGenerator",

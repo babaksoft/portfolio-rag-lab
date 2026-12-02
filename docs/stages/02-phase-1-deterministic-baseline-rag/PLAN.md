@@ -47,6 +47,8 @@ beside the artifacts.
 
 ## Slice 2 — Generate a corpus artifact offline
 
+**Status:** — Complete (2026-11-28)
+
 **Outcome** — Publish a reviewed corpus covering three showcase projects from
 pinned source snapshots.
 
@@ -110,6 +112,8 @@ promotion, and the run record used for reruns.
 
 ## Slice 3 — Index the corpus and retrieve evidence
 
+**Status:** — Complete (2026-12-01)
+
 **Outcome** — Run one ranked vector query against an identifiable index built
 from the corpus.
 
@@ -127,6 +131,8 @@ provider calls and run the database integration check separately.
 **Documentation** — Record the indexing and rebuild commands and schema contract.
 
 ## Slice 4 — Generate cited answers through the API and UI
+
+**Status:** — Complete (2026-12-02)
 
 **Outcome** — An authorized user can ask an answerable question, inspect its
 citations, and get an explicit abstention for an unsupported question.

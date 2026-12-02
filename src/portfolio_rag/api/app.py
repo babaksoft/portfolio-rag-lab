@@ -22,7 +22,7 @@ from portfolio_rag.application.services import AnswerMessageService
 def build_app(
     *,
     settings: ApiSettings,
-    answer_message_service: AnswerMessageService,
+    answer_message_service: AnswerMessageService | None,
     readiness_probe: ReadinessProbe,
     identity_verifier: IdentityVerifier | None,
     identity_resolver: IdentityResolver | None,

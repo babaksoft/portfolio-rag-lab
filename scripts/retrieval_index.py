@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from portfolio_rag import configure_structured_logging
 from portfolio_rag.api import ApiSettings
-from portfolio_rag.application import DEFAULT_TOP_K, MAX_TOP_K
+from portfolio_rag.application import DEFAULT_TOP_K, MAX_TOP_K, AnswerError
 from portfolio_rag.application.services import (
     ActivateRetrievalIndexService,
     BuildRetrievalIndexService,
@@ -169,7 +169,7 @@ def main() -> None:
 
     try:
         asyncio.run(_run(arguments))
-    except (OSError, ValueError, OpenAIError, SQLAlchemyError) as exc:
+    except (AnswerError, OSError, ValueError, OpenAIError, SQLAlchemyError) as exc:
         parser.exit(
             1,
             f"{parser.prog}: error: {arguments.command} failed ({type(exc).__name__}).\n",

@@ -118,6 +118,34 @@ without importing the application under test. See
 - API responses use explicit transport models and never expose ORM, pgvector,
   provider-SDK, or unfiltered exception types.
 
+### Message answers
+
+`POST /v1/messages` accepts a single nonblank `message` of up to 2,048
+characters. The deployed endpoint requires reviewer authentication. The API
+retrieves up to five excerpts from the active index and asks the configured
+OpenAI snapshot to return structured claims and request-local chunk IDs.
+Generation selects a ranked prefix under the 8,000-input-token budget using
+a conservative UTF-8 byte estimate with room for request framing. The output
+cap is 1,024 tokens including reasoning.
+
+A successful response contains `status`, `answer`, `citations`, and
+`correlation_id`. An `answered` response includes inline citation numbers and
+their resolved excerpts. Each citation contains `chunk_id`, `text`,
+`source_id`, `corpus_version`, `start_line`, `end_line`, and `origin_url`.
+Line numbers are one-based and inclusive within the indexed Markdown.
+Streamlit labels the commit-pinned origin link **Upstream provenance**.
+An `abstained` response has an empty citation list and explains that evidence
+is insufficient.
+
+A missing active index or unavailable provider yields a correlated 503.
+Malformed answers and missing or unknown citation IDs yield a correlated 502.
+Provider or message deadlines yield a correlated 504. Defaults are 5 seconds
+for query embedding, 12 seconds for generation, 20 seconds for the message
+endpoint, and 25 seconds for the Streamlit client. Serving attempts use at most
+one query embedding call and one generation call with zero provider retries.
+Generation logs record timing, outcome, requested and returned model IDs,
+and token usage when available.
+
 ### PostgreSQL and pgvector
 
 - PostgreSQL is the durable relational store; pgvector supplies vector storage

@@ -45,6 +45,8 @@ class ApiSettings(BaseSettings):
             Cognito managed-login domain used for sign-out.
         application_url:
             Public application URL allowed as the Cognito logout destination.
+        openai_api_key:
+            Optional OpenAI credential for serving portfolio messages.
         log_level:
             Minimum severity emitted by application structured logging.
     """
@@ -55,6 +57,7 @@ class ApiSettings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         frozen=True,
+        populate_by_name=True,
     )
 
     service_name: str = Field(
@@ -152,6 +155,12 @@ class ApiSettings(BaseSettings):
         default=None,
         max_length=2048,
         description="Public HTTPS application URL used after Cognito sign-out.",
+    )
+    openai_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias="OPENAI_API_KEY",
+        repr=False,
+        description="OpenAI credential for live messages; absent disables provider calls.",
     )
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
         default="INFO",

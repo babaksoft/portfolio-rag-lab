@@ -19,14 +19,14 @@ APPLICATION_CONTRACTS = (
     "portfolio_rag.application.IdentityResolver",
     "portfolio_rag.application.IdentityVerifier",
     "portfolio_rag.application.SigningKeyError",
+    "portfolio_rag.application.AnswerError",
+    "portfolio_rag.application.AnswerMessageResult",
     "portfolio_rag.application.EMBEDDING_DIMENSIONS",
+    "portfolio_rag.application.GeneratedAnswer",
+    "portfolio_rag.application.ProposedAnswer",
     "portfolio_rag.application.EvidenceChunk",
     "portfolio_rag.application.IndexSpecification",
     "portfolio_rag.application.RankedEvidence",
-)
-ANSWER_VALUE = (
-    "portfolio_rag.application.services.AnswerMessageResult",
-    "portfolio_rag.application.services.answer_message.AnswerMessageResult",
 )
 HTTP_DOMAIN_TYPES = (
     "portfolio_rag.domain.identity",
@@ -51,7 +51,6 @@ DEPENDENCIES = {
     "infrastructure": (
         "portfolio_rag.domain",
         *APPLICATION_CONTRACTS,
-        *ANSWER_VALUE,
         "portfolio_rag.application.services.GenerationResponse",
         "portfolio_rag.validation",
         *LOGGING_HELPER,
@@ -244,7 +243,7 @@ def test_dependency_check_accepts_application_values_and_runtime_logging(
     infrastructure = tmp_path / "infrastructure"
     infrastructure.mkdir()
     (infrastructure / "adapter.py").write_text(
-        "from portfolio_rag.application.services import AnswerMessageResult\n"
+        "from portfolio_rag.application import AnswerMessageResult\n"
         "from portfolio_rag import configure_structured_logging\n",
         encoding="utf-8",
     )

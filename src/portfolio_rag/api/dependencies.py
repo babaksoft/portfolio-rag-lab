@@ -35,7 +35,7 @@ def get_api_settings(request: Request) -> ApiSettings:
     return cast(ApiSettings, request.app.state.settings)
 
 
-def get_answer_message_service(request: Request) -> AnswerMessageService:
+async def get_answer_message_service(request: Request) -> AnswerMessageService | None:
     """Return the message service installed by the API composition root.
 
     Args:
@@ -45,7 +45,7 @@ def get_answer_message_service(request: Request) -> AnswerMessageService:
     Returns:
         The message use case registered at startup.
     """
-    return cast(AnswerMessageService, request.app.state.answer_message_service)
+    return cast(AnswerMessageService | None, request.app.state.answer_message_service)
 
 
 def get_readiness_probe(request: Request) -> ReadinessProbe:

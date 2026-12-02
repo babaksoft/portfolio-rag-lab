@@ -42,6 +42,7 @@ async def test_embedder_uses_one_openai_model_for_documents_and_queries(
         dimensions=EMBEDDING_DIMENSIONS,
         embed_batch_size=32,
         timeout=15.0,
+        async_http_client=None,
         max_retries=0,
     )
     client.aget_text_embedding_batch.assert_awaited_once_with(["one", "two"])

@@ -27,7 +27,7 @@ class UiSettings(BaseSettings):
         description="Base HTTP URL of the FastAPI backend used by the UI process.",
     )
     api_timeout_seconds: float = Field(
-        default=5.0,
+        default=25.0,
         gt=0,
         le=30,
         description="Maximum time in seconds allowed for one backend API request.",

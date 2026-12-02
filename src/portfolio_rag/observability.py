@@ -16,7 +16,11 @@ _SAFE_CONTEXT_FIELDS = frozenset(
         "http_method",
         "http_path",
         "http_status",
+        "input_tokens",
         "outcome",
+        "output_tokens",
+        "requested_model",
+        "returned_model",
         "service",
     }
 )

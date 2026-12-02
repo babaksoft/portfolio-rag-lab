@@ -14,6 +14,14 @@ DEFAULT_TOP_K = 5
 MAX_TOP_K = 100
 
 
+class RetrievalIndexUnavailableError(ValueError):
+    """The requested retrieval build is missing or incompatible."""
+
+
+class InvalidQueryEmbeddingError(ValueError):
+    """The provider returned an unusable query vector."""
+
+
 class IndexSpecification(BaseModel):
     """Inputs that identify a reproducible index build.
 

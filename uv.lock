@@ -1110,6 +1110,11 @@ retrieval = [
     { name = "llama-index-core" },
     { name = "llama-index-embeddings-openai" },
 ]
+serving = [
+    { name = "llama-index-core" },
+    { name = "llama-index-embeddings-openai" },
+    { name = "openai" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -1143,6 +1148,11 @@ dev = [
 retrieval = [
     { name = "llama-index-core", specifier = "==0.14.24" },
     { name = "llama-index-embeddings-openai", specifier = ">=0.7,<0.8" },
+]
+serving = [
+    { name = "llama-index-core", specifier = "==0.14.24" },
+    { name = "llama-index-embeddings-openai", specifier = ">=0.7,<0.8" },
+    { name = "openai", specifier = ">=2.54,<3" },
 ]
 
 [[package]]
