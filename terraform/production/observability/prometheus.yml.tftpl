@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: portfolio-rag-api
+    dns_sd_configs:
+      - names: ["${api_hostname}"]
+        type: A
+        port: 8000
+        refresh_interval: 10s

@@ -60,9 +60,13 @@ The current Terraform root supports three safe operating states:
 Suspension stops Fargate and RDS instance-hour charges. RDS storage and backup
 charges continue. The public ALB, NAT gateway, and their public IPv4 addresses
 also remain billable. Prefer a complete manual teardown for longer idle periods.
+An enabled observability EC2 host and its EBS volumes also remain billable
+during application suspension. Follow the
+[observability pilot procedure](../terraform/README.md#observability-pilot)
+before disabling the pilot or tearing down the full environment.
 The cold state deliberately retains only separately bootstrapped Terraform
-state and IAM controls, retained snapshots and images, the registered domain,
-and external Google OAuth credentials.
+state and IAM controls, retained snapshots and images, shared DNS and domain
+registration, and external authentication credentials.
 
 AWS restarts a stopped RDS instance after at most seven consecutive days.
 During a longer pause, check it regularly and stop it again if it becomes
@@ -72,8 +76,8 @@ During a longer pause, check it regularly and stop it again if it becomes
 
 ## Reconstruct production from the cold state
 
-Reconstruction is intentionally manual and staged because DNS delegation and
-the Google client secret cannot be completed safely by one unattended apply.
+Reconstruction is staged so application credentials can be entered
+interactively before Terraform creates Cognito and the ECS service.
 Saved plans are state-specific: never pre-generate later stages before the
 earlier stage has been applied.
 
@@ -82,40 +86,32 @@ earlier stage has been applied.
 2. Set `AWS_REGION=us-east-1`, authenticate an approved AWS identity, and verify
    account `509399640122` with `aws sts get-caller-identity`.
 3. Review the ignored `terraform/production/backend.hcl` and
-   `terraform/production/terraform.tfvars`; ensure both image tags name already
-   published immutable images.
-4. Initialize the production root and create the first saved plan:
+   `terraform/production/terraform.tfvars` and select the immutable image tags.
+   Ensure both images are published before running the migration or application
+   tasks.
+4. Initialize the production root. Confirm that `hosted_zone_id` identifies the
+   existing shared public zone and its name servers match the registrar's
+   delegation.
 
    ```sh
    terraform -chdir=terraform/production init -backend-config=backend.hcl
-   terraform -chdir=terraform/production plan \
-     -input=false \
-     -var-file=terraform.tfvars \
-     -var=service_desired_count=0 \
-     -target=aws_route53_zone.main \
-     -out=reconstruct-zone.tfplan
-   terraform -chdir=terraform/production show reconstruct-zone.tfplan
    ```
 
-5. Apply only that zone plan with an identity authorized to create hosted
-   zones. Copy the new zone's four name servers to the `babaksoft.dev`
-   registration and wait until public DNS reports the new delegation. A
-   recreated zone never reuses the deleted zone's name servers.
-6. Create and review a saved plan targeting only
-   `aws_secretsmanager_secret.application`, apply it, and interactively set its
-   JSON value to `google_oauth_client_secret` without writing that value to a
-   plan, variable, repository file, or shell history. Each reconstruction uses
-   a timestamped secret name, so a prior secret in its recovery window does not
-   block this stage. After applying it, obtain the new ARN with
+5. Create and review a saved plan targeting only
+   `aws_secretsmanager_secret.application`. After applying it, obtain the ARN with
    `terraform -chdir=terraform/production output -raw application_secret_arn`.
-7. Generate `reconstruct-foundation.tfplan` with desired count zero, review all
+   Enter `google_oauth_client_secret` and `openai_api_key` as JSON fields in
+   Secrets Manager. Each reconstruction uses a timestamped secret name so
+   prior secrets in the recovery window can expire independently.
+6. Generate `reconstruct-foundation.tfplan` with desired count zero, review all
    creates and sensitive boundaries, and apply it. This stage can take more
    than 30 minutes for RDS, NAT, ACM, and Cognito readiness.
-8. Run the database migration task, create a fresh activation plan changing
+7. Run the database migration task, build and activate the reviewed retrieval
+   index, and create a fresh activation plan changing
    only ECS desired count from zero to one, apply it, restore the approved user
    to the Cognito `reviewers` group, and run the complete smoke test.
 
-The commands for stages 6 and 7 are:
+Use these commands for the secret and foundation stages.
 
 ```sh
 terraform -chdir=terraform/production plan \
@@ -361,11 +357,11 @@ Expected counts are all zero. Only then stop RDS:
 aws rds stop-db-instance \
   --region "$AWS_REGION" \
   --db-instance-identifier "$PORTFOLIO_RAG_DATABASE"
+```
 
-aws rds wait db-instance-stopped \
-  --region "$AWS_REGION" \
-  --db-instance-identifier "$PORTFOLIO_RAG_DATABASE"
+Poll the status until it reports `stopped`.
 
+```sh
 aws rds describe-db-instances \
   --region "$AWS_REGION" \
   --db-instance-identifier "$PORTFOLIO_RAG_DATABASE" \
@@ -442,9 +438,10 @@ terraform -chdir=terraform/production show full-teardown.tfplan
 
 Apply only the exact reviewed plan manually. Confirm afterward that the remote
 production state has no managed resources and that the expected RDS final
-snapshot is available. Do not destroy the separate bootstrap root, state
-bucket, IAM permission boundaries, retained ECR images or snapshots, registered
-domain, or external Google OAuth client as part of this procedure.
+snapshot is available. The separately managed bootstrap root, state bucket,
+IAM permission boundaries, shared public hosted zone, registered domain, and
+external Google OAuth client remain outside the teardown. Retain the expected
+snapshots and ECR images.
 
 Do not attempt a partial cold teardown with commands such as:
 

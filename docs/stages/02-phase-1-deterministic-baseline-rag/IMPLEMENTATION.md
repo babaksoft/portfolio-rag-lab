@@ -113,12 +113,17 @@
 
 ### Live hosting and retention
 
-Start the Slice 6 pilot with Phoenix, Prometheus, and Grafana on one private
-Linux EC2 host. Restrict collector ingress to the application, operator access
-to the telemetry interfaces, and scraping to a private API endpoint. Use
-seven days of retention for traces and metrics, and review disk use and
-availability during the pilot. At idle with sample traces loaded, the three
-local services used about 800 MiB of memory combined.
+Run the Slice 6 pilot with Phoenix, Prometheus, and Grafana on one private
+Ubuntu EC2 host. Terraform reuses the Compose service definitions and Grafana
+dashboard and puts telemetry on a separate encrypted EBS volume. ECS sends
+traces through a private, ingest-only HTTP listener. Prometheus discovers
+replacement ECS tasks through Cloud Map and scrapes the API over the VPC.
+Operators reach the UIs using Session Manager. Keep seven days of traces and
+metrics and use snapshots if telemetry must survive teardown. The pilot has
+one telemetry host and CloudWatch/SNS still covers application infrastructure.
+See the [pilot deployment and recovery steps](../../../terraform/README.md#observability-pilot).
+The configuration awaits live verification. At idle with sample traces
+loaded, the three local services used about 800 MiB of memory combined.
 
 The Phoenix OTLP JSON API returned about 5.1–5.3 KB per five-span trace. At a
 planning assumption of 1,000 requests per day, seven days is roughly 37 MB of
@@ -130,7 +135,7 @@ or roughly 3 MB of compacted samples before the WAL, indexes, and scrape metadat
 
 Budget about **$32 per month** in `us-east-1` for one on-demand `t3.medium` at
 $0.0418 per hour for 730 hours and 20 GB of gp3 at $0.08 per GB-month. This
-estimate covers the host and provisioned volume. Access, backups, logs, network
+estimate covers the host and data volume. The root volume, backups, logs, network
 traffic, and surplus CPU credits are separate charges. Recheck utilization and
 pricing before enabling the pilot. [EC2 T3 pricing](https://aws.amazon.com/ec2/instance-types/t3/)
 [EBS gp3 pricing](https://aws.amazon.com/ebs/pricing/)
@@ -147,3 +152,85 @@ pricing before enabling the pilot. [EC2 T3 pricing](https://aws.amazon.com/ec2/i
 - Verify Grafana test and firing notifications when the pilot contact point is
   configured. The existing CloudWatch and SNS infrastructure alarms remain in
   service.
+
+## Slice 6 — Live database and index preparation
+
+- Published and verified the Phase 1 API and UI images for revision
+  `e1d7da45d6e207fa7d84f978fbe972458fa91cf6`. The one-off migration reached
+  `20261201_04` on private RDS while the ECS application stayed at zero tasks.
+- Loaded the reviewed showcase corpus through the existing index CLI in a
+  one-off private ECS task. The task used the Phase 1 API image as its base,
+  packaged the reviewed corpus and evaluation cases, and received database
+  credentials and the OpenAI API key through Secrets Manager references.
+- Verified `chat-context-budget` at rank 1 and
+  `characters-evolution-acceptance` at rank 2 against the candidate. Activated
+  `1090195faf6915729f227b41ad09b76411a1417c369675b3ac4164524076a84e`
+  and confirmed a default query selected it. The build used
+  `openai/text-embedding-3-small` with 1,536 dimensions.
+- Activated ECS with one healthy task running both verified image digests.
+  The HTTPS entry point redirected an unauthenticated request to sign-in,
+  and Prometheus discovered and successfully scraped one private API target.
+
+### Reviewer smoke and session fix
+
+- An authenticated reviewer received cited answers and confirmed abstentions
+  for both unanswerable evaluation cases. Citations show complete retrieved
+  sections. For Characters evolution, the indexed lines 8–12 include the
+  evaluation's expected evidence at lines 9–11.
+- CloudWatch recorded six message successes and four request rejections,
+  including three `401 invalid_authentication` responses on December 5, 2026.
+  Prometheus showed the same counts with the API target up. Phoenix matched a
+  success log to five spans and a 401 log to two spans. The two traces had no
+  standard request-content or identity attributes.
+- Streamlit reused the credentials from its initial WebSocket request. The
+  candidate fix sends each message through the application ALB to obtain fresh
+  signed credentials. The API still verifies both credentials and reviewer
+  membership. The 401s were logged under a general verification failure, so
+  the production logs could not identify the expired credential directly.
+- The previous ECS task definition uses the Phase 0 app. Migration
+  `20261129_03` adds retrieval tables and `20261201_04` adds column comments.
+  The Phase 0 runtime can still use the identity schema and serves its
+  placeholder response. Its migration image knows revisions only through
+  `20261122_02`, so reverting that far requires restoring the task definition
+  directly with the newer schema in place. This compatibility check was static.
+- After capturing the reviewer evidence, verified zero ECS tasks and stopped
+  states for RDS and the observability instance.
+- Resumed the reviewer pilot and deployed UI image
+  `phase1-alb-session-366727039117cada079a` on ECS task definition
+  `portfolio-rag-production:16`, using the existing API image. Both ALB targets
+  were healthy, the API reported ready, and Prometheus scraped it successfully.
+  The browser entry point redirected to sign-in and an unauthenticated message
+  returned 401. Task definition
+  `portfolio-rag-production:15` remains active for rollback.
+
+### Open deployment issues
+
+- **Reviewer session regression.** In revision `:16`, a signed-in reviewer
+  received the session error on every question, including after signing out
+  and back in. The failed requests did not appear in the API logs. Rolled back
+  to `:15`, which restores the earlier behavior with the original session
+  expiration problem. The replacement sends each question from the browser
+  through the authenticated listener. Local Chromium verified four same-tab
+  requests with changing HttpOnly cookies and recovery after a simulated 401.
+  The full local quality suite passed all 95 tests. The replacement was built
+  and published as `phase1-browser-session-d1199bb22840409bd3ba` and was never
+  activated. On the next live deployment, verify real reviewer sign-in and
+  successful questions in one tab across the old assertion lifetime.
+  [GitHub issue #43](https://github.com/babaksoft/portfolio-rag-lab/issues/43)
+- **Live safe-failure verification.** The previous live check correlated an
+  authentication 401 with CloudWatch, Phoenix, and Prometheus. A controlled
+  provider or index failure still needs an authenticated live check. Confirm
+  a safe UI error, a matching trace and request log, and the expected metrics
+  during the next live deployment.
+  [GitHub issue #44](https://github.com/babaksoft/portfolio-rag-lab/issues/44)
+
+### Cold teardown
+
+- Scaled the reviewer service to zero on revision `:15` and applied the
+  production destroy plan. Verified that the remote Terraform state remained
+  readable with zero managed resources and that the shared public hosted zone
+  remained available.
+- Verified the final RDS snapshot `portfolio-rag-production-final-20261205200444`
+  reached `available`. Archived all seven ECR images and recorded their
+  published digests locally in `dist/production-teardown-20261206/` before
+  removing both production ECR repositories.

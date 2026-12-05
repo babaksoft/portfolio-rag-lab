@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mount_path=/srv/portfolio-rag-observability
+device=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${volume_serial}
+
+# Terraform attaches this volume independently of instance creation.
+for attempt in {1..120}; do
+  [[ -b "$device" ]] && break
+  sleep 2
+done
+[[ -b "$device" ]]
+
+install -d "$mount_path"
+if ! mountpoint -q "$mount_path"; then
+  signatures=$(wipefs --noheadings --output TYPE "$device")
+  case "$signatures" in
+    "") mkfs.ext4 "$device" ;;
+    ext4) ;;
+    *) echo "Unexpected filesystem signatures on $device" >&2; exit 1 ;;
+  esac
+  mount -t ext4 -o nodev,nosuid "$device" "$mount_path"
+fi
+mounted_device=$(findmnt --noheadings --raw --output SOURCE --mountpoint "$mount_path")
+expected_device=$(readlink -e "$device")
+if [[ $(readlink -e "$mounted_device") != "$expected_device" ]]; then
+  echo "Unexpected device mounted at $mount_path" >&2
+  exit 1
+fi
+
+for directory in phoenix prometheus grafana; do
+  install -d -m 0750 -o 65532 -g 65532 "$mount_path/$directory"
+done
+
+install -d -m 0700 "$mount_path/secrets"
+password_file=$mount_path/secrets/grafana-admin
+if [[ ! -s "$password_file" ]]; then
+  umask 077
+  openssl rand -hex 24 > "$password_file"
+fi
+chown 65532:65532 "$password_file"
+chmod 0400 "$password_file"

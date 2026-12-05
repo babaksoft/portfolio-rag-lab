@@ -1,0 +1,15 @@
+[Unit]
+Description=Portfolio RAG observability containers
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/portfolio-rag
+ExecStart=/usr/bin/docker compose -f compose.yaml -f compose.ec2.yaml --profile observability up -d --wait
+ExecStop=/usr/bin/docker compose -f compose.yaml -f compose.ec2.yaml --profile observability stop
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=multi-user.target

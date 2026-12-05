@@ -167,7 +167,7 @@ quote. Use suspended or cold state promptly when the verification window ends.
 - Database unavailability can trigger repeated task replacement until recovery.
 - Alarm delivery depends on a confirmed optional email subscription and a human
   repository owner; there is no staffed on-call rotation.
-- Cold reconstruction is lengthy and recreates Cognito users and DNS delegation.
+- Cold reconstruction is lengthy and requires restoring Cognito reviewer access.
 - Automated backups are regional; no cross-region disaster recovery exists.
 - Google application sign-out does not terminate the upstream Google session or
   already-open Streamlit tabs.
