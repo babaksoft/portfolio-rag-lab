@@ -19,7 +19,6 @@ locals {
     aws_region            = var.aws_region
     ecs_task_boundary_arn = local.ecs_task_boundary_arn
     hosted_zone_id        = var.hosted_zone_id
-    hosted_zone_name      = var.hosted_zone_name
     name_prefix           = "portfolio-rag-${var.environment}"
     state_bucket_name     = var.state_bucket_name
     state_key_prefix      = var.state_key_prefix

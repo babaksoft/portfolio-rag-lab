@@ -15,8 +15,19 @@ variable "environment" {
   }
 }
 
+variable "hosted_zone_id" {
+  description = "ID of the existing shared Route 53 public zone for application records."
+  type        = string
+  default     = "Z04852851BZAUX5QYP8JA"
+
+  validation {
+    condition     = can(regex("^Z[A-Z0-9]+$", var.hosted_zone_id))
+    error_message = "hosted_zone_id must be a Route 53 hosted zone ID beginning with Z."
+  }
+}
+
 variable "hosted_zone_name" {
-  description = "Registered DNS domain for the imported Terraform-managed public Route 53 zone, without a trailing dot."
+  description = "Registered DNS domain for the existing shared public Route 53 zone, without a trailing dot."
   type        = string
   default     = "babaksoft.dev"
 
@@ -104,6 +115,23 @@ variable "log_retention_days" {
   validation {
     condition     = contains([14, 30, 60, 90], var.log_retention_days)
     error_message = "log_retention_days must be one of 14, 30, 60, or 90."
+  }
+}
+
+variable "observability_enabled" {
+  description = "Deploy the private Compose observability host and enable ECS telemetry wiring."
+  type        = bool
+  default     = false
+}
+
+variable "observability_snapshot_id" {
+  description = "Optional EBS snapshot used when creating the 20 GiB observability data volume."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.observability_snapshot_id == null || can(regex("^snap-[0-9a-f]+$", var.observability_snapshot_id))
+    error_message = "observability_snapshot_id must be null or an EBS snapshot ID."
   }
 }
 

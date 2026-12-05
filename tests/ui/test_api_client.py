@@ -23,7 +23,7 @@ def _fail_request(_request: httpx.Request) -> httpx.Response:
 
 
 def test_api_client_sends_and_returns_typed_message() -> None:
-    """Verify the outbound payload and headers and the parsed answer fields."""
+    """Verify the local client sends a correlated message and validates the reply."""
     handle_request = Mock(
         return_value=httpx.Response(
             200,
@@ -36,26 +36,50 @@ def test_api_client_sends_and_returns_typed_message() -> None:
         )
     )
     client = PortfolioApiClient(
-        UiSettings(), transport=httpx.MockTransport(handle_request)
+        UiSettings(),
+        transport=httpx.MockTransport(handle_request),
     )
 
     result = client.answer_message(
         "Hello",
         correlation_id="ui-correlation",
-        identity_assertion="edge-assertion",
-        access_token="access-token",
     )
 
     assert handle_request.call_count == 1
     (request,) = handle_request.call_args.args
+    assert str(request.url) == "http://127.0.0.1:8000/v1/messages"
     assert request.headers["X-Correlation-ID"] == "ui-correlation"
-    assert request.headers["X-Amzn-Oidc-Data"] == "edge-assertion"
-    assert request.headers["X-Amzn-Oidc-AccessToken"] == "access-token"
+    assert "Cookie" not in request.headers
+    assert "X-Amzn-Oidc-Data" not in request.headers
+    assert "X-Amzn-Oidc-AccessToken" not in request.headers
     assert request.content == b'{"message":"Hello"}'
     assert result.answer == "The evidence is insufficient."
     assert result.status == "abstained"
     assert result.citations == ()
     assert result.correlation_id == "ui-correlation"
+
+
+def test_api_client_rejects_a_reply_for_another_request() -> None:
+    """Prevent a reply with a different correlation ID from reaching the UI."""
+    handle_request = Mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "answer": "The evidence is insufficient.",
+                "status": "abstained",
+                "citations": [],
+                "correlation_id": "different-request",
+            },
+        )
+    )
+    client = PortfolioApiClient(
+        UiSettings(), transport=httpx.MockTransport(handle_request)
+    )
+
+    with pytest.raises(ApiClientError) as captured:
+        client.answer_message("Hello", correlation_id="ui-correlation")
+
+    assert captured.value.code == "invalid_backend_response"
 
 
 def test_api_client_translates_unavailable_backend() -> None:
@@ -91,7 +115,7 @@ def test_api_client_rejects_invalid_backend_contract() -> None:
 @pytest.mark.parametrize(
     ("status", "code", "message"),
     [
-        (401, "authentication_required", "Please sign out, then sign in again"),
+        (401, "authentication_required", "could not verify your session"),
         (403, "access_denied", "not authorized as a reviewer"),
         (500, "backend_error", "Please try again"),
     ],
@@ -109,9 +133,9 @@ def test_api_client_distinguishes_authentication_and_backend_failures(
         message:
             Expected substring of the user-facing error message.
     """
+    handle_request = Mock(return_value=httpx.Response(status))
     client = PortfolioApiClient(
-        UiSettings(),
-        transport=httpx.MockTransport(Mock(return_value=httpx.Response(status))),
+        UiSettings(), transport=httpx.MockTransport(handle_request)
     )
 
     with pytest.raises(ApiClientError) as captured:

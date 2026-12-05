@@ -41,9 +41,9 @@ scoped roles, but its use should be time-bounded and recorded rather than
 treated as the normal Terraform identity.
 
 The selected public domain is `babaksoft.dev`, and this application's hostname
-is `portfolio-rag.babaksoft.dev`. Route 53 registration created the public zone;
-Terraform adopts that zone by import and protects it from destruction. A
-different account must supply its own registered domain and hosted-zone ID.
+is `portfolio-rag.babaksoft.dev`. Terraform looks up the shared public zone by
+`hosted_zone_id` and manages the application and ACM validation records inside
+it. A different account must supply its own delegated domain and hosted-zone ID.
 
 Example files contain safe project defaults and account-specific resource names
 that a new operator must review and replace. Never put credentials, database
@@ -146,8 +146,9 @@ aws sts get-caller-identity --profile "$AWS_PROFILE"
 
 The operator can create project-prefixed roles only when the bootstrap-managed
 ECS boundary is attached, and it can pass those roles only to ECS tasks. Its
-certificate requests and DNS record changes are limited to the selected
-`babaksoft.dev` names. Regional write operations are limited to `us-east-1`.
+certificate requests and DNS record changes are limited to the application
+hostname and its ACM validation names. Regional write operations are limited
+to `us-east-1`.
 Its only KMS permission is `DescribeKey`, restricted by the
 `alias/aws/secretsmanager` resource alias; RDS requires this read operation when
 it creates and manages the database master-password secret.
@@ -201,24 +202,12 @@ The expected production region is `us-east-1`. Do not approve a plan whose
 provider or backend resolves to another region, even if the active CLI profile
 defaults elsewhere.
 
-The routine Terraform operator deliberately cannot create or delete hosted
-zones. A reconstruction after full teardown therefore needs a separately
-approved identity that can create the production zone. Apply a reviewed saved
-plan containing only `aws_route53_zone.main`, copy its four name servers to the
-registered domain, and wait for public delegation before planning the rest of
-the root. Import an existing replacement zone instead when one was created
-outside this root:
-
-```sh
-terraform -chdir=terraform/production import \
-  -var-file=terraform.tfvars \
-  aws_route53_zone.main YOUR_HOSTED_ZONE_ID
-```
-
-The import changes Terraform state, not the live DNS records. Confirm the next
-saved plan preserves the imported zone ID, registrar comment, and name servers.
-ACM validation can complete only after the registrar delegates to that exact
-zone; recreating a deleted zone does not reuse its prior name servers.
+Before reconstructing, confirm that the registrar delegates to the exact
+public zone identified by `hosted_zone_id`. Use the same ID in the bootstrap
+inputs before using the scoped operator for DNS writes. Review the saved plan
+for DNS changes limited to the application alias and ACM validation record. If
+older Terraform state still tracks the shared zone, the `removed` block releases
+it from state while retaining the zone in Route 53.
 
 Apply only the exact reviewed plan after explicit approval:
 
@@ -231,31 +220,35 @@ public, and the route tables and effective security-group rules match the plan.
 Database credentials come directly from the RDS-managed secret and must not be
 copied into the application secret.
 
-### Configure Google federation
+### Configure application credentials
 
 Create a Google OAuth web application for the Terraform output
 `cognito_google_callback_url`. Put its public client ID in the ignored
-`production.tfvars` as `google_oauth_client_id`. Store the client secret only in
-the existing application Secrets Manager value as this JSON field:
+`production.tfvars` as `google_oauth_client_id`. Store the Google client secret
+and OpenAI key in the application Secrets Manager value:
 
 ```json
-{"google_oauth_client_secret":"replace-interactively"}
+{
+  "google_oauth_client_secret": "replace-interactively",
+  "openai_api_key": "replace-interactively"
+}
 ```
 
-Never put that value in a Terraform variable, saved plan, shell history, or
-repository file. The `terraform_data.google_identity_provider` provisioner
+Keep both values out of Terraform variables, saved plans, shell history, and
+repository files. The `terraform_data.google_identity_provider` provisioner
 reads it directly from Secrets Manager, writes the provider request to a
 mode-0600 memory-backed temporary file, removes that file immediately after
 Cognito accepts it, and never places the secret or a hash of it in Terraform
-state. For a fresh account, apply only
-the application secret resource first, populate it through an approved
-interactive AWS CLI operation, and then review the complete saved plan.
+state. The ECS API task receives `OPENAI_API_KEY` through a Secrets Manager
+reference to `openai_api_key`. For a cold reconstruction, apply the application
+secret resource first and populate it interactively before reviewing the
+complete saved plan.
 
 The reviewed plan must create the user pool, managed-login domain, `reviewers`
 group, Google provider reconciliation step, app client, ALB authentication
 action, logout target, identity table migration, and task-definition trust
-anchors. Apply the bootstrap operator-boundary update and reprovision the IAM
-Identity Center permission set before attempting this production plan.
+anchors. For an apply using the scoped operator, update the bootstrap boundary
+and reprovision the IAM Identity Center permission set first.
 
 After apply, add each approved Cognito user to the `reviewers` group. Merely
 authenticating with Google is insufficient for API access. Group changes take
@@ -388,6 +381,72 @@ state and repeat the complete smoke test. Do not attempt application rollback
 when a non-backward-compatible migration has run; use the migration recovery
 procedure appropriate to that reviewed revision first.
 
+## Observability pilot
+
+The pilot is off by default. It runs only Phoenix, Prometheus, and Grafana
+from the local Compose stack on a private Ubuntu `t3.medium`. Cloud-init
+installs Docker from its signed APT repository and configures the three
+services. Docker waits for the separate 20 GiB encrypted gp3 data volume.
+Phoenix and Prometheus retain seven days of data. Grafana stores its state
+and generated initial admin credential on the same volume.
+
+The host uses address offset 10 in the first private application subnet.
+Confirm that the address is free when reviewing the first plan. On TCP 4318,
+NGINX accepts only `POST /v1/traces` from the ECS application security group
+and forwards it to Phoenix on loopback. Prometheus uses the private Cloud
+Map name for the ECS service to scrape port 8000, including after a task
+replacement. The telemetry UIs are bound to loopback and accessed through
+Session Manager. CloudWatch and SNS continue to handle infrastructure alarms.
+
+1. Use the existing manual infrastructure workflow with the administrative
+   SSO identity for pilot enablement, removal, and manual plans while it
+   is enabled. The routine Terraform
+   operator's permissions boundary covers the application foundation and
+   excludes EC2 instances, instance profiles, and Cloud Map namespaces.
+   Apply the bootstrap read-policy update before using the GitHub app
+   deployment workflow while the pilot is enabled.
+2. Set `observability_enabled = true` in the local production inputs for the
+   reviewed infrastructure plan. If using the GitHub app deployment workflow,
+   set the repository variable `PORTFOLIO_RAG_OBSERVABILITY_ENABLED` to match
+   the infrastructure state. The workflow still rejects infrastructure
+   changes. For a live Phase 1 run, use application images that include the
+   telemetry settings.
+3. After the approved apply, get the target ID with
+   `terraform -chdir=terraform/production output -raw observability_instance_id`
+   and open an SSM session. Wait for `sudo cloud-init status --wait`. On this
+   fresh host, run `sudo docker login dhi.io --username YOUR_DOCKER_ID` and
+   enter the registry token at the prompt. Then run
+   `sudo systemctl start portfolio-rag-observability` and
+   `sudo docker logout dhi.io`. Repeat the sign-in and start on a replacement
+   host. Terraform inputs and cloud-init carry neither the registry token nor
+   the Grafana password.
+4. Forward ports 6006, 9090, and 3000 as needed using separate SSM sessions.
+   For Grafana, for example:
+
+   ```sh
+   PORTFOLIO_RAG_OBSERVABILITY_INSTANCE_ID=$(terraform -chdir=terraform/production output -raw observability_instance_id)
+   aws ssm start-session --target "$PORTFOLIO_RAG_OBSERVABILITY_INSTANCE_ID" \
+     --document-name AWS-StartPortForwardingSession \
+     --parameters '{"portNumber":["3000"],"localPortNumber":["3000"]}'
+   ```
+
+   Open Grafana on `http://127.0.0.1:3000` and sign in as `admin`. Retrieve
+   the initial password from
+   `/srv/portfolio-rag-observability/secrets/grafana-admin` only in an
+   authorized operator session. Check the Prometheus target, match the trace
+   ID of a successful request and controlled failure to Phoenix, and check
+   the dashboard. Stop the Compose unit, confirm the application still
+   serves requests, then restart the unit and verify that telemetry resumes.
+   Grafana alert thresholds and contact points are part of live verification.
+
+Host replacements in the same Availability Zone reuse the data volume.
+Disabling the pilot or fully tearing down production deletes the managed
+volume. To retain telemetry, stop the Compose unit to flush writes, create an
+EBS snapshot using the `observability_volume_id` output, and wait for it to
+complete before applying the teardown plan. Set `observability_snapshot_id`
+when creating a replacement volume to restore it. Review retention and delete
+snapshots once the verification evidence is no longer needed.
+
 ## Cost and recovery assumptions
 
 The default deliberately trades availability for Phase 0 cost: one NAT gateway,
@@ -405,12 +464,11 @@ no standby. RDS backups and a final snapshot improve recoverability but do not
 provide high availability. ECR retains only the newest 20 images; CloudWatch
 logs retain 30 days.
 
-The Phase 0 production root is deliberately disposable while live test windows
-are infrequent. RDS, the load balancer, Cognito, and the hosted zone therefore
-have provider deletion protection and Terraform `prevent_destroy` disabled.
-This accepts long reconstruction time, loss of Cognito users and group
-membership, and manual Route 53 registrar redelegation in exchange for avoiding
-idle RDS, NAT gateway, load-balancer, and related charges.
+The production root is deliberately disposable while live test windows are
+infrequent. RDS, the load balancer, and Cognito can be destroyed, accepting long
+reconstruction times and loss of Cognito users and group membership to avoid
+idle RDS, NAT gateway, load-balancer, and related charges. The shared Route 53
+zone and its registrar delegation persist across teardowns.
 
 Each reconstruction receives a timestamped RDS final-snapshot identifier and
 application-secret name that later plans ignore. Retained snapshots and secrets

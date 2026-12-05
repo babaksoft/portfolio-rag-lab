@@ -35,7 +35,7 @@ variable "state_key_prefix" {
 variable "hosted_zone_id" {
   description = "Route 53 public hosted zone ID to which the Terraform operator's DNS writes are restricted."
   type        = string
-  default     = "Z06495321W44G2MBDFW2H"
+  default     = "Z04852851BZAUX5QYP8JA"
 
   validation {
     condition     = can(regex("^Z[A-Z0-9]+$", var.hosted_zone_id))
@@ -44,7 +44,7 @@ variable "hosted_zone_id" {
 }
 
 variable "hosted_zone_name" {
-  description = "Registered DNS domain served by hosted_zone_id, without a trailing dot."
+  description = "Registered domain served by hosted_zone_id, without a trailing dot."
   type        = string
   default     = "babaksoft.dev"
 
@@ -62,6 +62,11 @@ variable "application_hostname" {
   validation {
     condition     = can(regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$", var.application_hostname))
     error_message = "application_hostname must be a valid lower-case DNS hostname."
+  }
+
+  validation {
+    condition     = var.application_hostname == var.hosted_zone_name || endswith(var.application_hostname, ".${var.hosted_zone_name}")
+    error_message = "application_hostname must equal hosted_zone_name or be a subdomain of it."
   }
 }
 

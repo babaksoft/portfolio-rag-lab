@@ -1,6 +1,20 @@
-resource "aws_route53_zone" "main" {
-  name    = var.hosted_zone_name
-  comment = "HostedZone created by Route53 Registrar"
+data "aws_route53_zone" "main" {
+  zone_id = var.hosted_zone_id
+
+  lifecycle {
+    postcondition {
+      condition     = !self.private_zone && trimsuffix(self.name, ".") == var.hosted_zone_name
+      error_message = "hosted_zone_id must identify the shared public zone named by hosted_zone_name."
+    }
+  }
+}
+
+removed {
+  from = aws_route53_zone.main
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 resource "aws_acm_certificate" "application" {
@@ -24,7 +38,7 @@ resource "aws_route53_record" "certificate_validation" {
   for_each = toset([var.application_hostname])
 
   allow_overwrite = true
-  zone_id         = aws_route53_zone.main.zone_id
+  zone_id         = data.aws_route53_zone.main.zone_id
   name = one([
     for option in aws_acm_certificate.application.domain_validation_options :
     option.resource_record_name if option.domain_name == each.key

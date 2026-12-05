@@ -14,8 +14,8 @@ output "application_hostname" {
 }
 
 output "route53_name_servers" {
-  description = "Authoritative name servers of the imported Route 53 public zone."
-  value       = aws_route53_zone.main.name_servers
+  description = "Authoritative name servers of the shared Route 53 public zone."
+  value       = data.aws_route53_zone.main.name_servers
 }
 
 output "certificate_arn" {
@@ -109,4 +109,14 @@ output "ecs_service_name" {
 output "operations_alarm_topic_arn" {
   description = "SNS topic receiving production alarm and recovery notifications."
   value       = aws_sns_topic.operations.arn
+}
+
+output "observability_instance_id" {
+  description = "Private EC2 instance to target with Session Manager when the pilot is enabled."
+  value       = one(aws_instance.observability[*].id)
+}
+
+output "observability_volume_id" {
+  description = "Encrypted telemetry data volume to snapshot before pilot teardown."
+  value       = one(aws_ebs_volume.observability[*].id)
 }

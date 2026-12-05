@@ -20,8 +20,6 @@ from portfolio_rag import inject_traceparent, record_span_outcome, request_span
 from portfolio_rag.ui.settings import UiSettings
 
 CORRELATION_HEADER = "X-Correlation-ID"
-IDENTITY_ASSERTION_HEADER = "X-Amzn-Oidc-Data"
-ACCESS_TOKEN_HEADER = "X-Amzn-Oidc-AccessToken"
 logger = logging.getLogger(__name__)
 
 
@@ -168,9 +166,6 @@ class PortfolioApiClient:
         self,
         message: str,
         correlation_id: str | None = None,
-        *,
-        identity_assertion: str | None = None,
-        access_token: str | None = None,
     ) -> MessageResult:
         """Ask the backend to answer one message.
 
@@ -179,10 +174,6 @@ class PortfolioApiClient:
                 User message to send to the backend.
             correlation_id:
                 Optional caller-provided trace identifier.
-            identity_assertion:
-                Signed ALB user-claims assertion received by Streamlit.
-            access_token:
-                Signed Cognito access token received through the ALB.
 
         Returns:
             Validated task-oriented response.
@@ -199,8 +190,6 @@ class PortfolioApiClient:
                 result = self._send_message(
                     message,
                     request_correlation_id,
-                    identity_assertion,
-                    access_token,
                     span,
                 )
             except ApiClientError as error:
@@ -213,8 +202,6 @@ class PortfolioApiClient:
         self,
         message: str,
         request_correlation_id: str,
-        identity_assertion: str | None,
-        access_token: str | None,
         span: Span,
     ) -> MessageResult:
         """Submit a message and validate the response before completing its span.
@@ -224,10 +211,6 @@ class PortfolioApiClient:
                 Text to submit to the API.
             request_correlation_id:
                 Request identifier shared with the API.
-            identity_assertion:
-                Optional signed ALB user-claims assertion.
-            access_token:
-                Optional signed Cognito access token.
             span:
                 Span describing the send and response validation.
 
@@ -242,16 +225,12 @@ class PortfolioApiClient:
         payload = _MessagePayload(message=message)
         headers = {CORRELATION_HEADER: request_correlation_id}
         inject_traceparent(headers)
-        if identity_assertion is not None:
-            headers[IDENTITY_ASSERTION_HEADER] = identity_assertion
-        if access_token is not None:
-            headers[ACCESS_TOKEN_HEADER] = access_token
-
         try:
             with httpx.Client(
                 base_url=self._base_url,
                 timeout=self._timeout_seconds,
                 transport=self._transport,
+                follow_redirects=False,
             ) as client:
                 response = client.post(
                     "/v1/messages",
@@ -260,48 +239,22 @@ class PortfolioApiClient:
                 )
                 span.set_attribute("http.response.status_code", response.status_code)
                 response.raise_for_status()
-        except httpx.RequestError as error:
-            _log_failure(request_correlation_id, "backend_unavailable", started_at)
-            raise ApiClientError(
-                "backend_unavailable",
-                "The assistant is temporarily unavailable. Please try again.",
-                request_correlation_id,
-            ) from error
+        except httpx.RequestError:
+            status, body = None, None
         except httpx.HTTPStatusError as error:
-            if error.response.status_code == 401:
-                raise ApiClientError(
-                    "authentication_required",
-                    "We could not verify your session. Please sign out, then sign in again. "
-                    "If the problem continues, contact the application owner.",
-                    request_correlation_id,
-                ) from error
-            if error.response.status_code == 403:
-                raise ApiClientError(
-                    "access_denied",
-                    "Access denied. Your account is not authorized as a reviewer. "
-                    "Contact the application owner if you need access.",
-                    request_correlation_id,
-                ) from error
-            code = (
-                "invalid_request" if error.response.is_client_error else "backend_error"
-            )
-            if error.response.status_code != 422:
-                _log_failure(request_correlation_id, code, started_at)
-            raise ApiClientError(
-                code,
-                "The assistant could not process that request. Please try again.",
-                request_correlation_id,
-            ) from error
-
+            status, body = error.response.status_code, None
+        else:
+            status = response.status_code
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
         try:
-            result = MessageResult.model_validate(response.json())
-        except (ValueError, ValidationError) as error:
-            _log_failure(request_correlation_id, "invalid_backend_response", started_at)
-            raise ApiClientError(
-                "invalid_backend_response",
-                "The assistant returned an invalid response. Please try again.",
-                request_correlation_id,
-            ) from error
+            result = _resolve_reply(status, body, request_correlation_id)
+        except ApiClientError as error:
+            if status not in {401, 403, 422}:
+                _log_failure(request_correlation_id, error.code, started_at)
+            raise
 
         if not span.is_recording():
             logger.info(
@@ -310,11 +263,60 @@ class PortfolioApiClient:
                     "event": "backend_request_completed",
                     "correlation_id": request_correlation_id,
                     "duration_ms": round((perf_counter() - started_at) * 1000, 2),
-                    "http_status": response.status_code,
+                    "http_status": status,
                     "outcome": "success",
                 },
             )
         return result
+
+
+def _resolve_reply(
+    status: int | None, body: object, correlation_id: str
+) -> MessageResult:
+    """Interpret the same API response contract for both UI transports.
+
+    Args:
+        status:
+            HTTP status, or None when the transport failed.
+        body:
+            Parsed success response from the API.
+        correlation_id:
+            Identifier assigned by the UI before dispatch.
+
+    Returns:
+        Validated response matching the originating request.
+
+    Raises:
+        ApiClientError:
+            The request failed or the response violated the API contract.
+    """
+    if status is not None and 200 <= status < 300:
+        try:
+            result = MessageResult.model_validate(body)
+            if result.correlation_id == correlation_id:
+                return result
+        except ValidationError:
+            pass
+        raise ApiClientError(
+            "invalid_backend_response",
+            "The assistant returned an invalid response. Please try again.",
+            correlation_id,
+        )
+
+    match status:
+        case None:
+            code = "backend_unavailable"
+            message = "The assistant is temporarily unavailable. Please try again."
+        case 401:
+            code = "authentication_required"
+            message = "We could not verify your session."
+        case 403:
+            code = "access_denied"
+            message = "Access denied. Your account is not authorized as a reviewer."
+        case _:
+            code = "invalid_request" if 400 <= status < 500 else "backend_error"
+            message = "The assistant could not process that request. Please try again."
+    raise ApiClientError(code, message, correlation_id)
 
 
 def _log_failure(correlation_id: str, error_code: str, started_at: float) -> None:
