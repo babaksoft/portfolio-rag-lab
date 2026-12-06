@@ -122,51 +122,6 @@ resource "aws_lb_listener_rule" "signed_out" {
   }
 }
 
-resource "aws_lb_listener_rule" "messages" {
-  listener_arn = aws_lb_listener.https.arn
-  priority     = 3
-
-  action {
-    order = 1
-    type  = "authenticate-cognito"
-
-    authenticate_cognito {
-      user_pool_arn              = aws_cognito_user_pool.application.arn
-      user_pool_client_id        = aws_cognito_user_pool_client.load_balancer.id
-      user_pool_domain           = aws_cognito_user_pool_domain.application.domain
-      scope                      = "openid email"
-      session_cookie_name        = "AWSELBAuthSessionCookie"
-      session_timeout            = 3600
-      on_unauthenticated_request = "deny"
-    }
-  }
-
-  action {
-    order            = 2
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.api_logout.arn
-  }
-
-  condition {
-    path_pattern {
-      values = ["/v1/messages"]
-    }
-  }
-
-  condition {
-    http_request_method {
-      values = ["POST"]
-    }
-  }
-
-  condition {
-    http_header {
-      http_header_name = "Content-Type"
-      values           = ["application/json"]
-    }
-  }
-}
-
 resource "aws_route53_record" "application" {
   zone_id = data.aws_route53_zone.main.zone_id
   name    = var.application_hostname
@@ -313,8 +268,8 @@ resource "aws_ecs_task_definition" "application" {
       }]
       environment = concat([
         {
-          name  = "PORTFOLIO_RAG_UI_BROWSER_MESSAGES"
-          value = "true"
+          name  = "PORTFOLIO_RAG_UI_API_BASE_URL"
+          value = "http://127.0.0.1:8000"
         },
         {
           name  = "PORTFOLIO_RAG_UI_API_TIMEOUT_SECONDS"

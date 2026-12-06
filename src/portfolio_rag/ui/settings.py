@@ -10,8 +10,6 @@ class UiSettings(BaseSettings):
     Attributes:
         api_base_url:
             Base HTTP URL of the FastAPI backend used by the UI process.
-        browser_messages:
-            Send message requests from the browser through the authenticated edge.
         api_timeout_seconds:
             Maximum time in seconds allowed for one backend API request.
     """
@@ -27,10 +25,6 @@ class UiSettings(BaseSettings):
     api_base_url: AnyHttpUrl = Field(
         default=AnyHttpUrl("http://127.0.0.1:8000"),
         description="Base HTTP URL of the FastAPI backend used by the UI process.",
-    )
-    browser_messages: bool = Field(
-        default=False,
-        description="Use the same-origin browser API instead of the local HTTP client.",
     )
     api_timeout_seconds: float = Field(
         default=25.0,
