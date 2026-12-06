@@ -3,6 +3,7 @@
 import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import httpx
@@ -27,6 +28,50 @@ _UI = Path(__file__).resolve().parents[2] / "src/portfolio_rag/ui/app.py"
 _MODEL = "gpt-5.4-mini-2026-03-17"
 _EXCERPT = "Accepted changes are stored as replayable events."
 _ORIGIN = "https://example.com/example/tree/" + "a" * 40
+
+
+@pytest.mark.parametrize(("status", "offers_reload"), [(401, True), (403, False)])
+def test_streamlit_forwards_edge_credentials_and_offers_reload_on_401(
+    status: int, offers_reload: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify the task-local request and recovery action for a signed-in tab.
+
+    Args:
+        status:
+            HTTP status returned by the backend.
+        offers_reload:
+            Whether the UI should link to a fresh browser navigation.
+        monkeypatch:
+            Fixture that supplies synthetic handshake headers and the API transport.
+    """
+    headers = {
+        "X-Amzn-Oidc-Data": "synthetic-assertion",
+        "X-Amzn-Oidc-AccessToken": "synthetic-access-token",
+        "Cookie": "AWSELBAuthSessionCookie=synthetic-cookie",
+    }
+    monkeypatch.setattr("streamlit.context", SimpleNamespace(headers=headers))
+    backend = Mock(return_value=httpx.Response(status))
+    client = PortfolioApiClient(UiSettings(), transport=httpx.MockTransport(backend))
+    monkeypatch.setattr(
+        "portfolio_rag.ui.PortfolioApiClient", Mock(return_value=client)
+    )
+    ui = AppTest.from_file(str(_UI)).run()
+
+    ui.chat_input[0].set_value("What can I review?").run()
+
+    backend.assert_called_once()
+    (request,) = backend.call_args.args
+    assert str(request.url) == "http://127.0.0.1:8000/v1/messages"
+    assert request.headers["X-Amzn-Oidc-Data"] == headers["X-Amzn-Oidc-Data"]
+    assert (
+        request.headers["X-Amzn-Oidc-AccessToken"] == headers["X-Amzn-Oidc-AccessToken"]
+    )
+    assert "Cookie" not in request.headers
+    assert not ui.exception
+    links = [element.proto.body for element in ui.get("html")]
+    assert '<a href="/auth/logout" target="_self">Sign out</a>' in links
+    assert ('<a href="/" target="_self">Reload the page</a>' in links) is offers_reload
+    assert ui.caption[0].value == f"Request ID: {request.headers['X-Correlation-ID']}"
 
 
 def _provider_response(scenario: str) -> httpx.Response:

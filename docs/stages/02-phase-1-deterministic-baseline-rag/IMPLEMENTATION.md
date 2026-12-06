@@ -234,3 +234,12 @@ pricing before enabling the pilot. [EC2 T3 pricing](https://aws.amazon.com/ec2/i
   reached `available`. Archived all seven ECR images and recorded their
   published digests locally in `dist/production-teardown-20261206/` before
   removing both production ECR repositories.
+
+### Temporary reviewer session recovery
+
+- Restored Python message submission to the task-local API and removed the
+  public ALB message rule. The API still verifies both credentials and reviewer
+  membership for each question. On an authentication 401, Streamlit offers a
+  full-page reload so the ALB can authenticate a new WebSocket handshake.
+  The existing lifetimes still apply. The original 401s did not record which
+  verification check failed. Live reviewer verification is pending.

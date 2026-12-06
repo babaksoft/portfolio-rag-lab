@@ -166,6 +166,9 @@ class PortfolioApiClient:
         self,
         message: str,
         correlation_id: str | None = None,
+        *,
+        identity_assertion: str | None = None,
+        access_token: str | None = None,
     ) -> MessageResult:
         """Ask the backend to answer one message.
 
@@ -174,6 +177,10 @@ class PortfolioApiClient:
                 User message to send to the backend.
             correlation_id:
                 Optional caller-provided trace identifier.
+            identity_assertion:
+                Signed ALB user claims from the Streamlit connection, if present.
+            access_token:
+                Cognito access token from the Streamlit connection, if present.
 
         Returns:
             Validated task-oriented response.
@@ -183,6 +190,12 @@ class PortfolioApiClient:
                 If the backend is unavailable or violates its contract.
         """
         request_correlation_id = correlation_id or str(uuid4())
+        headers = {CORRELATION_HEADER: request_correlation_id}
+        if identity_assertion is not None:
+            headers["X-Amzn-Oidc-Data"] = identity_assertion
+        if access_token is not None:
+            headers["X-Amzn-Oidc-AccessToken"] = access_token
+
         with request_span(
             "submit message", self._tracer, SpanKind.CLIENT, request_correlation_id
         ) as span:
@@ -190,6 +203,7 @@ class PortfolioApiClient:
                 result = self._send_message(
                     message,
                     request_correlation_id,
+                    headers,
                     span,
                 )
             except ApiClientError as error:
@@ -202,6 +216,7 @@ class PortfolioApiClient:
         self,
         message: str,
         request_correlation_id: str,
+        headers: dict[str, str],
         span: Span,
     ) -> MessageResult:
         """Submit a message and validate the response before completing its span.
@@ -211,6 +226,8 @@ class PortfolioApiClient:
                 Text to submit to the API.
             request_correlation_id:
                 Request identifier shared with the API.
+            headers:
+                Request metadata and any credentials from the authenticated edge.
             span:
                 Span describing the send and response validation.
 
@@ -223,7 +240,6 @@ class PortfolioApiClient:
         """
         started_at = perf_counter()
         payload = _MessagePayload(message=message)
-        headers = {CORRELATION_HEADER: request_correlation_id}
         inject_traceparent(headers)
         try:
             with httpx.Client(
@@ -231,6 +247,8 @@ class PortfolioApiClient:
                 timeout=self._timeout_seconds,
                 transport=self._transport,
                 follow_redirects=False,
+                trust_env="X-Amzn-Oidc-Data" not in headers
+                and "X-Amzn-Oidc-AccessToken" not in headers,
             ) as client:
                 response = client.post(
                     "/v1/messages",
@@ -273,7 +291,7 @@ class PortfolioApiClient:
 def _resolve_reply(
     status: int | None, body: object, correlation_id: str
 ) -> MessageResult:
-    """Interpret the same API response contract for both UI transports.
+    """Interpret the API response and verify its request correlation.
 
     Args:
         status:
