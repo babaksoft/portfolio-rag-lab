@@ -82,7 +82,8 @@ reviewed cases before comparing architectures on that version.
 
 **Goal:** make later architectural choices empirical.
 
-Build on the dataset started in Phase 1 with the accepted
+The [stage plan](docs/stages/03-phase-2-evaluation-foundation/PLAN.md) builds
+on the dataset started in Phase 1 with the accepted
 [evaluation runner and offline scorer](docs/adr/0007-own-rag-evaluation-and-score-with-ragas.md).
 
 ## Phase 3 — Enhanced deterministic RAG

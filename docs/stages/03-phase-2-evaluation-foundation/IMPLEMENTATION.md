@@ -1,0 +1,32 @@
+# Phase 2 — Implementation
+
+## Slice 1 — Review and pin the benchmark
+
+- Pinned the [showcase evaluation dataset](../../../data/portfolio/releases/ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d/evaluation.json)
+  for corpus `ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d`.
+  The SHA-256 digest of the `evaluation.json` file bytes is
+  `dff5c2260ce3ba14b2ee246f50dca14bc4e6bc7b2b1bd4c2254037a99227191b`.
+- Reviewed 12 answer cases, including all 42 required facts and 15 expected
+  evidence ranges, and two abstention cases against the four corpus documents.
+  The existing dataset was suitable as written. Interpret the Lab cases as
+  questions about the pinned snapshot, where the endpoint still uses a
+  placeholder and deterministic retrieval is planned.
+- The offline validator accepted all four sources and 14 cases. Both
+  chunk-coverage checks passed, including the showcase release.
+
+| Case | Expected outcome | Evidence review |
+| --- | --- | --- |
+| `lab-message-placeholder` | Answer | `portfolio-rag-lab-overview` line 5 supports the typed client, API validation and delegation, and the placeholder response with a correlation ID. |
+| `lab-offline-validator` | Answer | `portfolio-rag-lab-overview` line 7 describes integrity, version, and citation checks and explains why factual support is reviewed separately. |
+| `lab-planned-retrieval-and-evidence` | Answer | `portfolio-rag-lab-overview` line 11 orders deterministic retrieval before agentic evaluation and restricts factual evidence to the current turn. |
+| `support-desk-draft-and-account-scope` | Answer | `support-desk-overview` lines 5 and 11 distinguish product guidance and its possible results from individual account verification and planned case workflows. |
+| `support-desk-reference-guardrails` | Answer | `support-desk-overview` line 7 covers the read-only tool, four sources, lookup limits, draft rejection rules, and the scope of citation provenance. |
+| `support-desk-refund-smoke-test` | Answer | `support-desk-overview` line 7 records the board-capacity result and the refund evidence gap after inspecting plan and upgrade documents. |
+| `chat-context-budget` | Answer | `chat-buddy-chat` line 6 covers the output reserve, mandatory context, order and skipping of optional items, and handling of incomplete output and mandatory overflow. |
+| `chat-summary-and-memory` | Answer | `chat-buddy-chat` lines 9 and 12 cover the summary checkpoint, memory extraction and eligibility, and isolation from Characters. |
+| `chat-memory-lifecycle` | Answer | `chat-buddy-chat` line 12 covers source deletion, reversible exclusion and reactivation, and permanent purge of revisions and provenance. |
+| `characters-continuity-modes` | Answer | `chat-buddy-characters` line 6 covers Ongoing summaries, Storyline forks, and Timeline day boundaries, history, and carryover. |
+| `characters-evolution-acceptance` | Answer | `chat-buddy-characters` lines 9–11 cover selected-turn verification, idempotent reservation, bounded proposals, whole-proposal validation, and atomic persistence. |
+| `characters-evolution-replay-and-correction` | Answer | `chat-buddy-characters` lines 12 and 17 cover evidence-dependent replay, branch switching, inspection, and corrections that preserve the original event and transcript. |
+| `boardlight-refund-window` | Abstain | `support-desk-overview` line 7 reports insufficient evidence from the plan and upgrade documents. The corpus gives no refund window. |
+| `characters-standalone-release-date` | Abstain | `chat-buddy-chat` line 16 records the standalone plan. The corpus gives no launch date. |
