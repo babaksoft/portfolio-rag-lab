@@ -1,13 +1,16 @@
 """Public application boundary."""
 
 from portfolio_rag.application.answers import (
+    AbstentionReason,
     AnswerCitation,
     AnswerError,
     AnswerErrorCode,
+    AnswerExecution,
     AnswerGenerator,
     AnswerMessageResult,
     AnswerStatus,
     GeneratedAnswer,
+    GenerationAttempt,
     ProposedAnswer,
     ProposedClaim,
 )
@@ -36,9 +39,11 @@ __all__ = [
     "DEFAULT_TOP_K",
     "EMBEDDING_DIMENSIONS",
     "MAX_TOP_K",
+    "AbstentionReason",
     "AnswerCitation",
     "AnswerError",
     "AnswerErrorCode",
+    "AnswerExecution",
     "AnswerGenerator",
     "AnswerMessageResult",
     "AnswerStatus",
@@ -47,6 +52,7 @@ __all__ = [
     "Embedder",
     "EvidenceChunk",
     "GeneratedAnswer",
+    "GenerationAttempt",
     "IdentityResolver",
     "IdentityVerifier",
     "IndexSpecification",

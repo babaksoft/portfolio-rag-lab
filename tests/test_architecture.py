@@ -24,6 +24,7 @@ APPLICATION_CONTRACTS = (
     "portfolio_rag.application.AnswerMessageResult",
     "portfolio_rag.application.EMBEDDING_DIMENSIONS",
     "portfolio_rag.application.GeneratedAnswer",
+    "portfolio_rag.application.GenerationAttempt",
     "portfolio_rag.application.ProposedAnswer",
     "portfolio_rag.application.EvidenceChunk",
     "portfolio_rag.application.IndexSpecification",

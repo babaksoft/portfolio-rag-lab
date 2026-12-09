@@ -15,6 +15,7 @@ from portfolio_rag import operation_span, record_span_outcome
 from portfolio_rag.application import (
     AnswerError,
     GeneratedAnswer,
+    GenerationAttempt,
     ProposedAnswer,
 )
 
@@ -100,16 +101,17 @@ class OpenAIAnswerGenerator:
                 Candidate evidence in rank order.
 
         Returns:
-            Validated proposal and selected excerpt count.
+            Validated proposal, selected excerpt count, and available provider usage.
 
         Raises:
             AnswerError:
                 The provider failed, timed out, or returned malformed output.
         """
         prompt, excerpt_count = _bounded_input(question, excerpts)
+        attempt = GenerationAttempt(excerpt_count=excerpt_count, requested_model=_MODEL)
         if not excerpt_count:
             return GeneratedAnswer(
-                proposal=ProposedAnswer(status="abstained", claims=()), excerpt_count=0
+                proposal=ProposedAnswer(status="abstained", claims=()), attempt=attempt
             )
 
         started = perf_counter()
@@ -133,16 +135,22 @@ class OpenAIAnswerGenerator:
                         timeout=_GENERATION_TIMEOUT_SECONDS,
                     )
 
+                usage = response.usage
+                attempt = GenerationAttempt(
+                    excerpt_count=excerpt_count,
+                    requested_model=_MODEL,
+                    returned_model=response.model,
+                    input_tokens=usage.input_tokens if usage is not None else None,
+                    output_tokens=usage.output_tokens if usage is not None else None,
+                )
                 if _MODEL_ID_PATTERN.fullmatch(response.model):
                     telemetry["returned_model"] = response.model
-                if response.usage is not None:
-                    telemetry["input_tokens"] = response.usage.input_tokens
-                    telemetry["output_tokens"] = response.usage.output_tokens
+                if usage is not None:
+                    telemetry["input_tokens"] = usage.input_tokens
+                    telemetry["output_tokens"] = usage.output_tokens
+                    span.set_attribute("llm.token_count.prompt", usage.input_tokens)
                     span.set_attribute(
-                        "llm.token_count.prompt", response.usage.input_tokens
-                    )
-                    span.set_attribute(
-                        "llm.token_count.completion", response.usage.output_tokens
+                        "llm.token_count.completion", usage.output_tokens
                     )
                 if response.status != "completed" or response.model != _MODEL:
                     raise AnswerError("invalid_answer")
@@ -151,16 +159,16 @@ class OpenAIAnswerGenerator:
                     response.output_text, strict=True
                 )
                 telemetry["outcome"] = proposal.status
-                return GeneratedAnswer(proposal=proposal, excerpt_count=excerpt_count)
+                return GeneratedAnswer(proposal=proposal, attempt=attempt)
             except (TimeoutError, APITimeoutError):
                 telemetry.update(outcome="timeout", error_code="provider_timeout")
-                raise AnswerError("provider_timeout") from None
+                raise AnswerError("provider_timeout", generation=attempt) from None
             except APIError:
                 telemetry["error_code"] = "provider_unavailable"
-                raise AnswerError("provider_unavailable") from None
+                raise AnswerError("provider_unavailable", generation=attempt) from None
             except (AnswerError, ValidationError):
                 telemetry["error_code"] = "invalid_answer"
-                raise AnswerError("invalid_answer") from None
+                raise AnswerError("invalid_answer", generation=attempt) from None
             finally:
                 error_code = telemetry.get("error_code")
                 record_span_outcome(
