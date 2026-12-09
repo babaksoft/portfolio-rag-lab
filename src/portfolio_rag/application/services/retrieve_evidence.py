@@ -1,6 +1,7 @@
 """Embed a query and retrieve ranked evidence from one selected build."""
 
 import logging
+from collections.abc import Callable
 from time import perf_counter
 
 from portfolio_rag import operation_span, record_span_outcome
@@ -8,6 +9,7 @@ from portfolio_rag.application.retrieval import (
     DEFAULT_TOP_K,
     MAX_TOP_K,
     Embedder,
+    IndexSpecification,
     InvalidQueryEmbeddingError,
     RetrievalIndexUnavailableError,
     RetrievalRepository,
@@ -34,7 +36,12 @@ class RetrieveEvidenceService:
         self._embedder: Embedder = embedder
 
     async def execute(
-        self, query: str, *, index_id: str | None = None, top_k: int = DEFAULT_TOP_K
+        self,
+        query: str,
+        *,
+        index_id: str | None = None,
+        top_k: int = DEFAULT_TOP_K,
+        on_index_selected: Callable[[IndexSpecification], None] | None = None,
     ) -> RetrievalResult:
         """Rank evidence against a specific candidate or the active index.
 
@@ -45,6 +52,8 @@ class RetrieveEvidenceService:
                 Candidate to verify, or None to capture the active build.
             top_k:
                 Maximum number of chunks to return.
+            on_index_selected:
+                Optional callback receiving the index before embedding starts.
 
         Returns:
             Ranked excerpts and the exact index configuration used.
@@ -66,6 +75,8 @@ class RetrieveEvidenceService:
                     raise RetrievalIndexUnavailableError(
                         "Requested retrieval index is unavailable"
                     )
+                if on_index_selected is not None:
+                    on_index_selected(index)
                 if index.embedding_model != self._embedder.model_id:
                     raise RetrievalIndexUnavailableError(
                         "Query embedder differs from the selected index model"

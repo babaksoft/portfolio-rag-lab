@@ -30,3 +30,15 @@
 | `characters-evolution-replay-and-correction` | Answer | `chat-buddy-characters` lines 12 and 17 cover evidence-dependent replay, branch switching, inspection, and corrections that preserve the original event and transcript. |
 | `boardlight-refund-window` | Abstain | `support-desk-overview` line 7 reports insufficient evidence from the plan and upgrade documents. The corpus gives no refund window. |
 | `characters-standalone-release-date` | Abstain | `chat-buddy-chat` line 16 records the standalone plan. The corpus gives no launch date. |
+
+## Slice 2 — Capture evidence and usage from the answer path
+
+- The normal answer service accepts an optional per-call capture callback. It
+  receives the selected index, ranked hits, submitted excerpts in citation ID
+  order, final answer and citations, or the safe execution error. It also
+  receives retrieval, generation step, and whole-execution elapsed times. The
+  capture stays in memory and the message API keeps its existing response shape.
+- Generation records the requested and returned model and provider-reported
+  token counts when available. The query embedding adapter returns only the
+  vector, so its token count is unavailable. The capture distinguishes skipped
+  calls, no retrieval hits, no excerpt fitting the budget, and model abstention.

@@ -35,6 +35,8 @@ answer or abstention for every case against the pinned corpus.
 
 ## Slice 2 — Capture evidence and usage from the answer path
 
+**Status** — Complete (2026-12-09)
+
 **Outcome** — Make a single answer execution inspectable.
 
 **Scope and artifacts** — Capture ranked retrieval, the exact excerpts sent

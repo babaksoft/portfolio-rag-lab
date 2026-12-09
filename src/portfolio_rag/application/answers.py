@@ -4,12 +4,50 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from portfolio_rag.application.retrieval import EvidenceChunk
+from portfolio_rag.application.retrieval import (
+    EvidenceChunk,
+    IndexSpecification,
+    RankedEvidence,
+)
 
 AnswerStatus = Literal["answered", "abstained"]
 AnswerErrorCode = Literal[
     "index_unavailable", "provider_unavailable", "provider_timeout", "invalid_answer"
 ]
+AbstentionReason = Literal["no_hits", "no_excerpt_fit", "model_abstained"]
+
+
+class GenerationAttempt(BaseModel):
+    """Request selection and provider usage for the generation step.
+
+    Attributes:
+        excerpt_count:
+            Number of leading excerpts submitted. Zero means the provider was skipped.
+        requested_model:
+            Model ID configured for this step.
+        returned_model:
+            Model ID reported by the provider, if received.
+        input_tokens:
+            Provider-reported input token count, or None when unavailable.
+        output_tokens:
+            Provider-reported output token count, or None when unavailable.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    excerpt_count: int = Field(
+        ge=0, description="Length of the evidence prefix submitted."
+    )
+    requested_model: str = Field(description="Configured generation model ID.")
+    returned_model: str | None = Field(
+        default=None, description="Reported model ID, if received."
+    )
+    input_tokens: int | None = Field(
+        default=None, ge=0, description="Reported input tokens, if available."
+    )
+    output_tokens: int | None = Field(
+        default=None, ge=0, description="Reported output tokens, if available."
+    )
 
 
 class AnswerError(Exception):
@@ -18,17 +56,24 @@ class AnswerError(Exception):
     Attributes:
         code:
             Stable failure category without provider diagnostics.
+        generation:
+            Generation metadata available at failure, if the step was reached.
     """
 
-    def __init__(self, code: AnswerErrorCode) -> None:
+    def __init__(
+        self, code: AnswerErrorCode, *, generation: GenerationAttempt | None = None
+    ) -> None:
         """Bind the safe category to the failure.
 
         Args:
             code:
                 Stable failure category without provider diagnostics.
+            generation:
+                Generation metadata observed before the failure.
         """
         super().__init__(code)
         self.code: AnswerErrorCode = code
+        self.generation: GenerationAttempt | None = generation
 
 
 class ProposedClaim(BaseModel):
@@ -66,19 +111,19 @@ class ProposedAnswer(BaseModel):
 
 
 class GeneratedAnswer(BaseModel):
-    """A provider proposal and the number of excerpts it received.
+    """A provider proposal and the corresponding generation attempt.
 
     Attributes:
         proposal:
             Structured provider response.
-        excerpt_count:
-            Number of excerpts sent, starting at rank one.
+        attempt:
+            Excerpt selection and available provider metadata.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     proposal: ProposedAnswer = Field(description="Structured provider response.")
-    excerpt_count: int = Field(ge=0, description="Length of the evidence prefix sent.")
+    attempt: GenerationAttempt = Field(description="Generation selection and usage.")
 
 
 class AnswerGenerator(Protocol):
@@ -96,7 +141,11 @@ class AnswerGenerator(Protocol):
                 Candidate evidence in rank order, with one-based request-local IDs.
 
         Returns:
-            Proposal and the number of leading excerpts used.
+            Proposal and metadata for this generation step.
+
+        Raises:
+            AnswerError:
+                The attempt failed. The error carries any available generation metadata.
         """
         ...
 
@@ -137,4 +186,74 @@ class AnswerMessageResult(BaseModel):
     answer: str = Field(description="Display text with inline citation markers.")
     citations: tuple[AnswerCitation, ...] = Field(
         description="Resolved evidence citations."
+    )
+
+
+class AnswerExecution(BaseModel):
+    """In-memory capture for a single execution of the answer service.
+
+    Attributes:
+        index:
+            Selected index specification, if known.
+        top_k:
+            Maximum number of requested hits.
+        ranked_evidence:
+            Retrieved excerpts with distances in rank order, if retrieval finished.
+        sent_evidence:
+            Exact excerpts submitted to generation, ordered by one-based citation ID.
+            None means submission metadata is unavailable.
+        generation:
+            Generation selection and usage, or None if unavailable or never reached.
+        query_embedding_attempted:
+            Whether retrieval reached the query embedding call.
+        query_embedding_input_tokens:
+            Query embedding input tokens. None means unavailable or skipped.
+        result:
+            Final answer and citations on success, including abstentions.
+        abstention_reason:
+            Reason for an abstention, if one was returned.
+        error_code:
+            Safe execution error code on failure.
+        retrieval_ms:
+            Elapsed retrieval time in milliseconds, including query embedding.
+        generation_ms:
+            Elapsed generation step time in milliseconds, if entered.
+        total_ms:
+            Elapsed answer service time in milliseconds.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    index: IndexSpecification | None = Field(description="Selected index, if known.")
+    top_k: int = Field(ge=1, description="Maximum number of requested hits.")
+    ranked_evidence: tuple[RankedEvidence, ...] | None = Field(
+        description="Ranked hits, or null if retrieval did not finish."
+    )
+    sent_evidence: tuple[RankedEvidence, ...] | None = Field(
+        description="Exact excerpts in citation ID order, or null if unavailable."
+    )
+    generation: GenerationAttempt | None = Field(
+        description="Generation selection and available usage."
+    )
+    query_embedding_attempted: bool = Field(
+        description="Whether retrieval reached the query embedding call."
+    )
+    query_embedding_input_tokens: int | None = Field(
+        default=None, ge=0, description="Query embedding input tokens, if available."
+    )
+    result: AnswerMessageResult | None = Field(
+        description="Returned answer, if successful."
+    )
+    abstention_reason: AbstentionReason | None = Field(
+        description="Reason, if abstained."
+    )
+    error_code: AnswerErrorCode | None = Field(
+        description="Safe error code, if failed."
+    )
+    retrieval_ms: float = Field(ge=0, description="Retrieval duration in milliseconds.")
+    generation_ms: float | None = Field(
+        ge=0, description="Generation step duration in milliseconds, if entered."
+    )
+    total_ms: float = Field(
+        ge=0, description="Answer execution duration in milliseconds."
     )
