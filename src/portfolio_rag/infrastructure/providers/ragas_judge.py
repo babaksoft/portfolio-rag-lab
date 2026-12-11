@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from pydantic import SecretStr
 
-from portfolio_rag.application import FaithfulnessJudge, FaithfulnessJudgeError
+from portfolio_rag.application import FaithfulnessJudge
 from portfolio_rag.infrastructure.evaluation import RagasJudgeSettings
 
 
@@ -24,20 +24,13 @@ async def open_ragas_judge(
     Yields:
         Scorer for questions, answers, and ordered generation excerpts.
     """
-    from instructor.core.exceptions import InstructorError
-    from openai import APIError, AsyncOpenAI
-    from ragas.llms import llm_factory
+    from openai import AsyncOpenAI
     from ragas.metrics.collections import Faithfulness
 
+    from portfolio_rag.infrastructure.providers.ragas_responses import _ResponsesLLM
+
     async with AsyncOpenAI(api_key=api_key.get_secret_value(), timeout=60.0) as client:
-        metric = Faithfulness(
-            llm=llm_factory(
-                settings.model,
-                provider=settings.provider,
-                client=client,
-                max_tokens=settings.max_output_tokens,
-            )
-        )
+        metric = Faithfulness(llm=_ResponsesLLM(client, settings))
 
         async def score(question: str, answer: str, contexts: list[str]) -> float:
             """Evaluate one answer using the configured Ragas metric.
@@ -57,12 +50,9 @@ async def open_ragas_judge(
                 FaithfulnessJudgeError:
                     The judge's API request or structured output failed.
             """
-            try:
-                result = await metric.ascore(
-                    user_input=question, response=answer, retrieved_contexts=contexts
-                )
-            except (APIError, InstructorError):
-                raise FaithfulnessJudgeError from None
+            result = await metric.ascore(
+                user_input=question, response=answer, retrieved_contexts=contexts
+            )
             return float(result.value)
 
         yield score
