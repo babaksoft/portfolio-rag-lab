@@ -114,10 +114,30 @@ def write_score_artifact(
             The artifact could not be written or the destination already exists
             and replacement was disabled.
     """
+    write_text_artifact(
+        destination, report.model_dump_json(indent=2) + "\n", replace=replace
+    )
+
+
+def write_text_artifact(destination: Path, content: str, *, replace: bool) -> None:
+    """Atomically publish a UTF-8 artifact.
+
+    Args:
+        destination:
+            Output path in an existing directory.
+        content:
+            Complete artifact text.
+        replace:
+            Allow replacing an existing artifact at the destination.
+
+    Raises:
+        OSError:
+            The destination could not be written or already exists without replacement.
+    """
     with NamedTemporaryFile(dir=destination.parent, delete=False) as pending:
         temporary = Path(pending.name)
         try:
-            pending.write((report.model_dump_json(indent=2) + "\n").encode("utf-8"))
+            pending.write(content.encode("utf-8"))
             pending.close()
             if replace:
                 temporary.replace(destination)

@@ -13,6 +13,7 @@ from portfolio_rag.infrastructure.evaluation.saved_run import (
     SavedRun,
     load_saved_run,
     write_score_artifact,
+    write_text_artifact,
 )
 
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "load_saved_run",
     "write_manifest",
     "write_score_artifact",
+    "write_text_artifact",
 ]

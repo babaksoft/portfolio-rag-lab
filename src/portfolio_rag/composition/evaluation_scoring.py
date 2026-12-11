@@ -12,6 +12,7 @@ from portfolio_rag.application.services import (
     ScoreEvaluationCaseService,
 )
 from portfolio_rag.infrastructure.evaluation import (
+    RunDigests,
     load_saved_run,
     write_score_artifact,
 )
@@ -36,18 +37,12 @@ class _MetricSummary(BaseModel):
     mean: float | None = Field(description="Mean case score, or null with no cases.")
 
 
-class _RunScores(BaseModel):
+class EvaluationScores(RunDigests):
     """Offline scores tied to the exact saved benchmark inputs.
 
     Attributes:
         schema_version:
             Version of the score format and deterministic scoring rules.
-        manifest_sha256:
-            SHA-256 of the input manifest bytes.
-        dataset_sha256:
-            SHA-256 of the input dataset bytes.
-        cases_sha256:
-            SHA-256 of the input case record bytes.
         top_k:
             Retrieval cutoff recorded by the saved run.
         case_count:
@@ -64,12 +59,7 @@ class _RunScores(BaseModel):
             Case scores in saved dataset order.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
     schema_version: Literal[1] = Field(default=1, description="Scoring format version.")
-    manifest_sha256: str = Field(description="SHA-256 of the saved run manifest.")
-    dataset_sha256: str = Field(description="SHA-256 of the saved evaluation dataset.")
-    cases_sha256: str = Field(description="SHA-256 of the saved case records.")
     top_k: int = Field(description="Saved retrieval cutoff used for recall.")
     case_count: int = Field(description="Total cases in the completed run.")
     execution_errors: int = Field(
@@ -118,7 +108,7 @@ def score_saved_run(directory: Path) -> Path:
         )
         for case, record in zip(run.dataset.cases, run.records, strict=True)
     )
-    report = _RunScores(
+    report = EvaluationScores(
         manifest_sha256=run.digests.manifest_sha256,
         dataset_sha256=run.digests.dataset_sha256,
         cases_sha256=run.digests.cases_sha256,

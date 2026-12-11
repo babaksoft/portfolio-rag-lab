@@ -19,7 +19,7 @@ from portfolio_rag.infrastructure.evaluation import (
 )
 
 
-class _FaithfulnessScores(RunDigests):
+class FaithfulnessScores(RunDigests):
     """Versioned Faithfulness results tied to an exact set of saved inputs.
 
     Attributes:
@@ -90,7 +90,7 @@ async def score_saved_faithfulness(
         for case, record in zip(run.dataset.cases, run.records, strict=True)
     ]
     scores = [case.score for case in cases if case.score is not None]
-    report = _FaithfulnessScores(
+    report = FaithfulnessScores(
         manifest_sha256=run.digests.manifest_sha256,
         dataset_sha256=run.digests.dataset_sha256,
         cases_sha256=run.digests.cases_sha256,
