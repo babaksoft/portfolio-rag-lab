@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "manifest_sha256": "904edcb1f847210652abff8cec588c58f4fb68ad03825caeae13a7355a7068c2",
+  "dataset_sha256": "dff5c2260ce3ba14b2ee246f50dca14bc4e6bc7b2b1bd4c2254037a99227191b",
+  "cases_sha256": "39f49d8485c74b6ee3ab11569a05db90692da080050b6a3b260155c385a3ab54",
+  "cases": {
+    "lab-message-placeholder": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered"
+    },
+    "lab-offline-validator": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered"
+    },
+    "lab-planned-retrieval-and-evidence": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered"
+    },
+    "support-desk-draft-and-account-scope": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "covered"
+    },
+    "support-desk-reference-guardrails": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered"
+    },
+    "support-desk-refund-smoke-test": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered"
+    },
+    "chat-context-budget": {
+      "1": "not_covered",
+      "2": "not_covered",
+      "3": "covered",
+      "4": "not_covered"
+    },
+    "chat-summary-and-memory": {
+      "1": "not_covered",
+      "2": "not_covered",
+      "3": "covered"
+    },
+    "chat-memory-lifecycle": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered"
+    },
+    "characters-continuity-modes": {
+      "1": "covered",
+      "2": "covered",
+      "3": "not_covered",
+      "4": "not_covered"
+    },
+    "characters-evolution-acceptance": {
+      "1": "not_covered",
+      "2": "not_covered",
+      "3": "not_covered",
+      "4": "covered"
+    },
+    "characters-evolution-replay-and-correction": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered"
+    }
+  }
+}

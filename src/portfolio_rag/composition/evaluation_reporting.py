@@ -297,7 +297,13 @@ def _case_details(
     ]
     if result is not None:
         lines.extend(
-            ["", *(f"> {_plain_text(line)}" for line in result.answer.splitlines())]
+            [
+                "",
+                *(
+                    f"> {_plain_text(line)}" if line.strip() else ">"
+                    for line in result.answer.splitlines()
+                ),
+            ]
         )
 
     if not case.required_facts:

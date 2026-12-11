@@ -129,3 +129,36 @@ The score artifact has SHA-256 digest
   judge. The fixture covers partial coverage, missing judgments, execution
   and judge failures, and rejection of mismatched inputs. The full quality
   suite passed with 118 tests against a disposable migrated pgvector database.
+
+## Slice 7 — Run and record the baseline
+
+- The [reference run](../../../data/portfolio/evals/phase2-baseline-01/manifest.json)
+  completed on 2026-12-11 at revision `9b8fb793f72b06484f3f667ae28fe54598811fd1`.
+  The manifest recorded a dirty working tree. The run used the pinned corpus
+  and dataset from Slice 1, index
+  `1090195faf6915729f227b41ad09b76411a1417c369675b3ac4164524076a84e`,
+  top-k of five, and the [dated OpenAI rates](../../../data/portfolio/pricing/2026-12-11.json).
+- The [report](../../../data/portfolio/evals/phase2-baseline-01/report.md)
+  accounts for all 14 cases with zero execution errors and both expected
+  abstentions. Recall@5 was 12/12, citation validity was 12/12, and outcome
+  accuracy was 14/14. Ragas Faithfulness averaged 93.24% across 12 answers
+  using the calibrated settings. Estimated query and answer cost was
+  `$0.02635825`.
+- The [fact review](../../../data/portfolio/evals/phase2-baseline-01/review.json)
+  preserves 10 judgments entered by the operator. Codex filled the 32 missing
+  judgments by comparing the saved answer text with each required fact.
+  The combined review marked 29 of 42 facts covered. The operator checked the
+  `chat-context-budget` and `characters-evolution-acceptance` judgments and signed
+  off on the final report. In
+  `support-desk-draft-and-account-scope`, the answer describes general product
+  guidance but omits the draft with versioned citations and the possible
+  insufficient-evidence outcome. The operator's `not_covered` judgment follows
+  the rule for partially covered facts.
+- Follow the [benchmark run instructions](../../../data/portfolio/README.md#run-the-evaluation-benchmark)
+  with the pinned release, index ID, and pricing file above. Use a fresh run
+  directory. Run `score_evaluation.py` and then `score_faithfulness.py` with
+  `--model gpt-5.4-mini-2026-03-17` and
+  `--output "$run/faithfulness-mini.json"`. To regenerate the reference report
+  offline, point `run` at `data/portfolio/evals/phase2-baseline-01` and run
+  `report_evaluation.py --run "$run" --review "$run/review.json" --faithfulness "$run/faithfulness-mini.json"`.
+  Two regenerations produced byte-identical reports.
