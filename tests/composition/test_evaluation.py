@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 from functools import partial
 from hashlib import sha256
+from json import loads
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock, call
 
@@ -20,7 +21,11 @@ from portfolio_rag.application import (
     QueryEmbedding,
     RankedEvidence,
 )
-from portfolio_rag.composition import EvaluationInputError, run_local_evaluation
+from portfolio_rag.composition import (
+    EvaluationInputError,
+    run_local_evaluation,
+    score_saved_run,
+)
 from portfolio_rag.infrastructure.corpus import load_corpus, load_evaluation_cases
 from portfolio_rag.infrastructure.evaluation import CaseRecord, Pricing, RunManifest
 
@@ -63,15 +68,25 @@ async def test_saves_pinned_benchmark_run(tmp_path: Path, mismatch: bool) -> Non
             source_id="genai-template-flat-corpus",
             origin_url="https://example.com/fixture",
             start_line=13,
-            end_line=19,
+            end_line=17,
             text="The manifest preserves provenance.",
         ),
         distance=0.1,
     )
+    overlap = RankedEvidence(
+        chunk=EvidenceChunk(
+            source_id=evidence.chunk.source_id,
+            origin_url=evidence.chunk.origin_url,
+            start_line=16,
+            end_line=19,
+            text="The splitter propagates source metadata.",
+        ),
+        distance=0.2,
+    )
     vector = [1.0] + [0.0] * 1535
     repository = Mock(
         find_index=AsyncMock(return_value=index),
-        rank=AsyncMock(side_effect=[(evidence,), ()]),
+        rank=AsyncMock(side_effect=[(evidence, overlap), ()]),
     )
     embedder = Mock(
         model_id="fake/embed",
@@ -162,3 +177,70 @@ async def test_saves_pinned_benchmark_run(tmp_path: Path, mismatch: bool) -> Non
     assert abstained.query_embedding_usd is None
     assert abstained.generation_usd == 0
     assert abstained.total_usd is None
+
+    scores_path = score_saved_run(output)
+    original_scores = scores_path.read_bytes()
+    scores = loads(original_scores)
+    assert scores["schema_version"] == 1
+    assert scores["top_k"] == manifest.top_k
+    assert scores["case_count"] == 3
+    assert scores["execution_errors"] == 1
+    assert (
+        scores["cases_sha256"]
+        == sha256((output / "cases.jsonl").read_bytes()).hexdigest()
+    )
+    assert scores["recall_at_k"] == {"numerator": 1.0, "denominator": 1, "mean": 1.0}
+    assert scores["citation_validity"] == {
+        "numerator": 1.0,
+        "denominator": 1,
+        "mean": 1.0,
+    }
+    assert scores["outcome_accuracy"] == {
+        "numerator": 2.0,
+        "denominator": 2,
+        "mean": 1.0,
+    }
+    failed_score, answer_score, abstention_score = scores["cases"]
+    assert failed_score["error_code"] == "provider_timeout"
+    assert failed_score["outcome_correct"] is None
+    assert failed_score["recall_at_k"] is None
+    assert answer_score["expected_ranges"] == answer_score["covered_ranges"] == 1
+    assert abstention_score["outcome_correct"] is True
+    assert abstention_score["citations_valid"] is None
+    assert abstention_score["recall_at_k"] is None
+    assert score_saved_run(output).read_bytes() == original_scores
+
+    case_path = output / "cases.jsonl"
+    rows = case_path.read_text(encoding="utf-8").splitlines()
+    case_path.write_text("\n".join(reversed(rows)) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="case IDs or order"):
+        score_saved_run(output)
+    assert scores_path.read_bytes() == original_scores
+
+    (output / "evaluation.json").write_bytes(dataset_bytes + b"\n")
+    with pytest.raises(ValueError, match="dataset digest"):
+        score_saved_run(output)
+    (output / "evaluation.json").write_bytes(dataset_bytes)
+
+    result = answered.execution.result
+    invalid_citation = result.citations[0].model_copy(
+        update={**overlap.chunk.model_dump(), "chunk_id": 2},
+    )
+    invalid_result = result.model_copy(
+        update={
+            "answer": "The manifest tracks provenance. [2]",
+            "citations": (invalid_citation,),
+        },
+    )
+    invalid_execution = answered.execution.model_copy(update={"result": invalid_result})
+    rows[1] = answered.model_copy(
+        update={"execution": invalid_execution}
+    ).model_dump_json()
+    case_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    invalid_scores = loads(score_saved_run(output).read_bytes())
+    assert invalid_scores["cases"][1]["citations_valid"] is False
+    assert invalid_scores["citation_validity"] == {
+        "numerator": 0.0,
+        "denominator": 1,
+        "mean": 0.0,
+    }

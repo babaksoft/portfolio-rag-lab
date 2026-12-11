@@ -17,6 +17,10 @@ from portfolio_rag.application.services.generate_corpus_summary import (
 from portfolio_rag.application.services.resolve_identity import ResolveIdentityService
 from portfolio_rag.application.services.retrieve_evidence import RetrieveEvidenceService
 from portfolio_rag.application.services.run_evaluation import RunEvaluationService
+from portfolio_rag.application.services.score_evaluation_case import (
+    EvaluationCaseScore,
+    ScoreEvaluationCaseService,
+)
 
 __all__ = [
     "PROMPT_REVISION",
@@ -25,9 +29,11 @@ __all__ = [
     "BuildRetrievalIndexService",
     "CorpusSummaryGenerator",
     "CorpusSummaryRequest",
+    "EvaluationCaseScore",
     "GenerateCorpusSummaryService",
     "GenerationResponse",
     "ResolveIdentityService",
     "RetrieveEvidenceService",
     "RunEvaluationService",
+    "ScoreEvaluationCaseService",
 ]
