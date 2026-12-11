@@ -58,3 +58,16 @@
   provider failure, a cited answer, an abstention, and cost arithmetic.
   The full quality suite passed with 109 tests against a disposable migrated
   pgvector database.
+
+## Slice 4 — Score retrieval, citations, and outcomes
+
+- Added the [offline scoring command](../../../data/portfolio/README.md#score-a-saved-benchmark-run).
+  It validates the saved run and writes versioned `scores.json` with input
+  digests, per-case recall, citation and outcome checks, and aggregate
+  denominators.
+- Verified full-range recall across overlapping chunks, rejection of a
+  citation to a retrieved excerpt outside the sent context, a correct
+  abstention, and an execution error. The fixture also verifies repeatable
+  scores and rejection of mismatched dataset bytes and case order.
+- Ran the scoring command on the saved fixture. The full quality suite passed
+  with 109 tests against a disposable migrated pgvector database.

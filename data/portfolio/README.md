@@ -220,3 +220,27 @@ A classified provider failure is saved and subsequent cases still run. The
 command exits with status 1 if any case had an execution error. An interrupted
 run keeps the records already written and its manifest remains `running`.
 Use a fresh output directory for another run.
+
+## Score a saved benchmark run
+
+```bash
+uv run python scripts/score_evaluation.py --run /tmp/portfolio-baseline-01
+```
+
+The scorer runs offline using the three saved run files. It checks the
+dataset digest and verifies that the saved case IDs and order agree with the
+dataset. It writes `scores.json` with the score schema version, SHA-256 digests
+of all three inputs, per-case scores in dataset order, and aggregate
+numerators, denominators, and means. Rescoring replaces the score file.
+Complete runs with classified execution errors can be scored.
+
+| Metric | Case rule and aggregate denominator |
+| --- | --- |
+| Recall@k | Count each distinct expected source range once when the union of same-source chunks among the top `k` ranked hits covers every line in that range. Average per-case fractions over cases with expected ranges and completed retrieval. An empty hit list earns zero for an evidence-bearing case. A later generation failure still contributes if retrieval completed. |
+| Citation validity | A returned answer passes when it has citations, its inline IDs agree with its resolved citations, and each resolved citation matches the exact sent excerpt at that one-based ID and the pinned corpus version. The denominator is all returned answers. |
+| Outcome accuracy | Compare the returned answer or abstention status with the expected status. The denominator is all returned results. |
+
+Unscored case metrics and means with a zero denominator are stored as JSON
+`null`. The artifact records execution errors and total case count alongside
+the metrics. Faithfulness and required-fact coverage have their own scoring
+steps.

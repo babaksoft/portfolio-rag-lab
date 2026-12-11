@@ -73,11 +73,17 @@ cost arithmetic, and the representation of unknown usage.
 
 ## Slice 4 — Score retrieval, citations, and outcomes
 
+**Status** — Complete (2026-12-11)
+
 **Outcome** — Score saved runs offline using deterministic checks.
 
 **Scope and artifacts** — Measure recall@k against expected evidence locations,
 citation validity against the excerpts sent to generation, and answer or
-abstention correctness. Save per-case results and document the aggregate
+abstention status accuracy. Save a versioned score artifact for each complete
+run. Use full-range coverage across the top-k union of same-source chunks and
+average across eligible cases. Check citations on returned answers and status
+on all returned results. Record classified errors alongside the scores and
+include their retrieval results when available. Document the aggregate
 denominators. Estimate 250–400 changed lines.
 
 **Verification and completion** — Check hand-calculated results for overlapping
