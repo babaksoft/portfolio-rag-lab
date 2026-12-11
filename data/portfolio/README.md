@@ -270,3 +270,52 @@ Use a new output path for each pass to retain prior scores.
 Check low scores on answers with no factual claims when comparing averages.
 During [judge calibration](../../docs/stages/03-phase-2-evaluation-foundation/IMPLEMENTATION.md#live-judge-calibration),
 the judge gave “Thank you.” a zero, which counted toward the mean.
+
+## Review required facts and generate a report
+
+After creating `scores.json`, generate a draft report. Add `--faithfulness` if
+you have a saved judge pass to include.
+
+```bash
+run=/tmp/portfolio-baseline-01
+uv run python scripts/report_evaluation.py --run "$run"
+```
+
+Open `report.md` in the run directory. To contribute a human review:
+
+1. Copy the JSON under **Required-fact review input** into `review.json`
+   in the run directory. Keep the three digests from the template.
+2. Pick an answered case and read its saved answer and numbered required
+   facts. Mark a fact `covered` if the answer conveys it fully and correctly.
+   Mark it `not_covered` if the answer omits, contradicts, or only partially
+   conveys it. Paraphrases count. Leave uncertain or pending facts out to
+   keep them unreviewed. Cases with no required facts or no returned answer
+   have no judgments to enter.
+3. Put your judgments in the `cases` object using the case ID and fact
+   numbers shown in the report. For example, the `cases` value might be:
+
+   ```json
+   {
+     "flat-corpus-provenance": {
+       "1": "covered",
+       "2": "not_covered"
+     }
+   }
+   ```
+
+Regenerate the report with your saved judgments. Omit the `--faithfulness`
+line if a judge pass is still pending.
+
+```bash
+uv run python scripts/report_evaluation.py --run "$run" \
+  --review "$run/review.json" \
+  --faithfulness "$run/faithfulness-mini.json"
+```
+
+The command replaces `report.md` and runs entirely on saved artifacts.
+It checks the input digests before combining artifacts and leaves score and
+review files intact. The report shows evaluated fact coverage and review
+progress for each answer, automated scores and failures, latency in
+milliseconds, recorded token counts, and estimated answer-path cost in USD.
+A dash indicates an unavailable or inapplicable value. The cost subtotal
+includes only cases with known query and generation costs.

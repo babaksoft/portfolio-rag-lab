@@ -115,3 +115,17 @@ explicitly calls for zero claims on non-factual text.
 
 The score artifact has SHA-256 digest
 `fa684ef7251d584d5b8d2845c5d018bcabb84843b03ac9b737bb178f2b8afe2f`.
+
+## Slice 6 — Add required-fact review and reporting
+
+- Added the [offline reporting and review command](../../../data/portfolio/README.md#review-required-facts-and-generate-a-report).
+  It combines saved answers, deterministic scores, an optional Faithfulness
+  pass, and any human judgments in a Markdown report.
+- The report includes a review template tied to the manifest, dataset, and
+  case-record digests. Reviewers enter a judgment by case ID and fact number.
+  The report shows review progress alongside the judged coverage and identifies
+  facts that could not be reviewed because no answer was returned.
+- Verified report generation and regeneration on a saved fixture using a stub
+  judge. The fixture covers partial coverage, missing judgments, execution
+  and judge failures, and rejection of mismatched inputs. The full quality
+  suite passed with 118 tests against a disposable migrated pgvector database.

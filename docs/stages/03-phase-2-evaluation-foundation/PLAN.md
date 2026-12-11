@@ -109,6 +109,8 @@ See the [live judge calibration record](IMPLEMENTATION.md#live-judge-calibration
 
 ## Slice 6 — Add required-fact review and reporting
 
+**Status** — Complete (2026-12-11)
+
 **Outcome** — Show factual coverage and make case failures easy to inspect.
 
 **Scope and artifacts** — Record a human judgment for each required fact,
