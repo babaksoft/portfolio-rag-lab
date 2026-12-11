@@ -92,6 +92,8 @@ error.
 
 ## Slice 5 — Add offline Ragas Faithfulness
 
+**Status** — Complete (2026-12-11)
+
 **Outcome** — Measure whether saved answers are supported by their generation
 context.
 
@@ -103,6 +105,7 @@ so saved answers can be rescored. Document the scoring invocation. Estimate
 **Verification and completion** — Verify the artifact mapping with a stub
 scorer. Score a small hand-reviewed set of supported and unsupported answers
 and record judge disagreements before using aggregate scores for comparisons.
+See the [live judge calibration record](IMPLEMENTATION.md#live-judge-calibration).
 
 ## Slice 6 — Add required-fact review and reporting
 

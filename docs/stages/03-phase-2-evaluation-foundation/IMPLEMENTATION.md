@@ -84,7 +84,34 @@
 - Ran the Ragas command with mocked OpenAI completions and verified the saved
   scores for supported, unsupported, and undefined cases. The full quality
   suite passed with 110 tests against a disposable migrated pgvector database.
-- Attempted to calibrate `gpt-5.4-mini-2026-03-17` on those synthetic cases.
-  OpenAI rejected the configured credential, so live judge agreement is still
-  unverified. Run the hand-reviewed comparison before using aggregate
-  Faithfulness scores to compare configurations.
+- The first live calibration attempt hit a credential rejection on Chat
+  Completions. The judge now uses the OpenAI Responses API for both claim
+  extraction and evidence checks. An HTTP transport test exercises both
+  requests through the pinned SDK and checks refusal, incomplete response,
+  invalid output, and provider error handling. The full quality suite passed
+  with 116 tests against a disposable migrated pgvector database.
+
+### Live judge calibration
+
+Ran the saved-run scoring command on the synthetic cases from the
+[Faithfulness fixture](../../../tests/composition/test_faithfulness.py) with
+`gpt-5.4-mini-2026-03-17`, Ragas `0.4.4`, and `4096` output tokens per request.
+The OpenAI Responses calls completed without judge errors.
+
+| Case | Hand review | Live result |
+| --- | --- | --- |
+| `supported` | The sent excerpts support the provenance claim. Score `1.0`. | `1.0` |
+| `unsupported` | The password claim appears only in a retrieved excerpt that generation never received. Score `0.0`. | `0.0` |
+| `undefined` | “Thank you.” makes no factual claim. Leave the score undefined. | `0.0` |
+| `judge-error` | This case repeats the supported answer. The offline fixture injects a judge error to test failure handling. The live answer should score `1.0`. | `1.0` |
+
+The abstention, execution error, and missing-context cases were skipped as
+expected. The claim-free answer was the only disagreement. Its zero entered
+the aggregate, yielding `0.5` over four scores. The three factual cases alone
+averaged `0.667`. Keep the calibrated judge configuration and inspect low
+scores on claim-free answers alongside the aggregate. If the behavior recurs
+on representative benchmark cases, test a claim-extraction prompt that
+explicitly calls for zero claims on non-factual text.
+
+The score artifact has SHA-256 digest
+`fa684ef7251d584d5b8d2845c5d018bcabb84843b03ac9b737bb178f2b8afe2f`.

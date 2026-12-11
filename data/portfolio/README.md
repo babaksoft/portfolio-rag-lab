@@ -255,9 +255,9 @@ uv run --group evaluation python scripts/score_faithfulness.py \
 ```
 
 The command reads completed run artifacts and uses `OPENAI_API_KEY` from the
-environment or the checkout's `.env` file. It sends each eligible question,
-saved answer, and exact generation excerpts to the OpenAI judge. It can run
-without a database, index, or running application.
+environment or the checkout's `.env` file. The OpenAI judge extracts claims
+and checks them against the exact generation excerpts through the Responses
+API. It can run without a database, index, or running application.
 
 The versioned JSON artifact records input digests, the judge model and Ragas
 version, scores in dataset order, and the mean and count of finite scores.
@@ -266,3 +266,7 @@ that expected an abstention. Abstentions, execution errors, missing context,
 judge failures, and undefined scores have a null score and a case status.
 The command saves the artifact and exits with status 1 if any judge call fails.
 Use a new output path for each pass to retain prior scores.
+
+Check low scores on answers with no factual claims when comparing averages.
+During [judge calibration](../../docs/stages/03-phase-2-evaluation-foundation/IMPLEMENTATION.md#live-judge-calibration),
+the judge gave “Thank you.” a zero, which counted toward the mean.
