@@ -21,6 +21,10 @@ from portfolio_rag.application.services.score_evaluation_case import (
     EvaluationCaseScore,
     ScoreEvaluationCaseService,
 )
+from portfolio_rag.application.services.score_faithfulness import (
+    FaithfulnessCaseScore,
+    ScoreFaithfulnessService,
+)
 
 __all__ = [
     "PROMPT_REVISION",
@@ -30,10 +34,12 @@ __all__ = [
     "CorpusSummaryGenerator",
     "CorpusSummaryRequest",
     "EvaluationCaseScore",
+    "FaithfulnessCaseScore",
     "GenerateCorpusSummaryService",
     "GenerationResponse",
     "ResolveIdentityService",
     "RetrieveEvidenceService",
     "RunEvaluationService",
     "ScoreEvaluationCaseService",
+    "ScoreFaithfulnessService",
 ]

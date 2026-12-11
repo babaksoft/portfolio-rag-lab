@@ -14,6 +14,10 @@ from portfolio_rag.application.answers import (
     ProposedAnswer,
     ProposedClaim,
 )
+from portfolio_rag.application.faithfulness import (
+    FaithfulnessJudge,
+    FaithfulnessJudgeError,
+)
 from portfolio_rag.application.identity import (
     AuthenticationError,
     AuthorizationError,
@@ -52,6 +56,8 @@ __all__ = [
     "AuthorizationError",
     "Embedder",
     "EvidenceChunk",
+    "FaithfulnessJudge",
+    "FaithfulnessJudgeError",
     "GeneratedAnswer",
     "GenerationAttempt",
     "IdentityResolver",

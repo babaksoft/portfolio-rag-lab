@@ -244,3 +244,25 @@ Unscored case metrics and means with a zero denominator are stored as JSON
 `null`. The artifact records execution errors and total case count alongside
 the metrics. Faithfulness and required-fact coverage have their own scoring
 steps.
+
+## Judge Faithfulness on a saved run
+
+```bash
+uv run --group evaluation python scripts/score_faithfulness.py \
+  --run /tmp/portfolio-baseline-01 \
+  --output /tmp/portfolio-baseline-01/faithfulness-mini.json \
+  --model gpt-5.4-mini-2026-03-17
+```
+
+The command reads completed run artifacts and uses `OPENAI_API_KEY` from the
+environment or the checkout's `.env` file. It sends each eligible question,
+saved answer, and exact generation excerpts to the OpenAI judge. It can run
+without a database, index, or running application.
+
+The versioned JSON artifact records input digests, the judge model and Ragas
+version, scores in dataset order, and the mean and count of finite scores.
+Returned answers with saved context are eligible, including answers to cases
+that expected an abstention. Abstentions, execution errors, missing context,
+judge failures, and undefined scores have a null score and a case status.
+The command saves the artifact and exits with status 1 if any judge call fails.
+Use a new output path for each pass to retain prior scores.

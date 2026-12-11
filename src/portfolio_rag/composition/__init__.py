@@ -7,6 +7,7 @@ from portfolio_rag.composition.evaluation import (
     run_local_evaluation,
 )
 from portfolio_rag.composition.evaluation_scoring import score_saved_run
+from portfolio_rag.composition.faithfulness_scoring import score_saved_faithfulness
 from portfolio_rag.composition.openai_settings import load_openai_key
 
 __all__ = [
@@ -15,5 +16,6 @@ __all__ = [
     "load_openai_key",
     "resolve_database_url",
     "run_local_evaluation",
+    "score_saved_faithfulness",
     "score_saved_run",
 ]
