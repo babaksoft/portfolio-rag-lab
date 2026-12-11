@@ -42,3 +42,19 @@
   token counts when available. The query embedding adapter returns only the
   vector, so its token count is unavailable. The capture distinguishes skipped
   calls, no retrieval hits, no excerpt fitting the budget, and model abstention.
+
+## Slice 3 — Run cases and save reproducible artifacts
+
+- Added the [local benchmark command](../../../data/portfolio/README.md#run-the-evaluation-benchmark).
+  It validates the dataset and selected index against the same corpus and uses
+  that index for every case. The run directory contains the exact dataset bytes,
+  a versioned manifest, and ordered case captures.
+- The query adapter uses the OpenAI SDK response to retain reported input tokens.
+  The runner applies dated, operator-supplied rates to query embedding and
+  generation usage. Skipped calls have zero cost. Missing usage leaves the
+  affected component and case total unknown.
+- Verified the saved artifacts with a credential-free three-case fixture.
+  It checks preflight rejection of a mismatched corpus, continuation after a
+  provider failure, a cited answer, an abstention, and cost arithmetic.
+  The full quality suite passed with 109 tests against a disposable migrated
+  pgvector database.

@@ -49,16 +49,27 @@ context truncation, abstention, and provider failure. Run existing message tests
 
 ## Slice 3 — Run cases and save reproducible artifacts
 
+**Status** — Complete (2026-12-09)
+
 **Outcome** — Execute a pinned benchmark through the normal answer path.
 
-**Scope and artifacts** — Add a local CLI that writes a run manifest and one
-result per case. Record corpus, dataset, index and retrieval settings, model
-IDs, latency, usage, and estimated costs with pricing assumptions. Document
-the invocation and artifact format. Estimate 300–500 changed lines.
+**Scope and artifacts** — Add a local CLI that validates the corpus and dataset
+against an explicitly selected index and runs every case through the normal
+answer service. Save a versioned run manifest, the exact dataset, and one result
+per case in dataset order. Record index and retrieval settings, model IDs,
+latency, usage, and estimated costs with pricing assumptions.
+
+Capture provider-reported input tokens from the query embedding response and
+include its estimated cost alongside generation cost. Mark attempted calls with
+missing usage as unknown and preserve zero cost for skipped calls. Keep index
+build costs outside the per-case figures. Document invocation and artifact format.
+Estimate 400–660 changed lines, including focused tests.
 
 **Verification and completion** — Run a small fixture without credentials.
 Inspect the saved manifest and case records, verify rejection of a corpus/index
-mismatch, and confirm provider failures are recorded as execution errors.
+mismatch before provider calls, and confirm provider failures are recorded as
+execution errors while later cases still run. Verify embedding token capture,
+cost arithmetic, and the representation of unknown usage.
 
 ## Slice 4 — Score retrieval, citations, and outcomes
 

@@ -123,7 +123,28 @@ def load_evaluation_cases(path: Path, corpus: LoadedCorpus) -> EvaluationDataset
         ValueError:
             The dataset, case identities, or evidence references are invalid.
     """
-    dataset = EvaluationDataset.model_validate_json(path.read_bytes())
+    return validate_evaluation_cases(path.read_bytes(), corpus)
+
+
+def validate_evaluation_cases(
+    payload: bytes, corpus: LoadedCorpus
+) -> EvaluationDataset:
+    """Validate the exact dataset bytes that a run will retain.
+
+    Args:
+        payload:
+            JSON file contents.
+        corpus:
+            Verified corpus to which the cases refer.
+
+    Returns:
+        Dataset with its corpus version and evidence references checked.
+
+    Raises:
+        ValueError:
+            The dataset, case identities, or evidence references are invalid.
+    """
+    dataset = EvaluationDataset.model_validate_json(payload)
     if dataset.corpus_version != corpus.version:
         raise ValueError("evaluation corpus version does not match the loaded corpus")
     if len({case.case_id for case in dataset.cases}) != len(dataset.cases):

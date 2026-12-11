@@ -4,6 +4,7 @@ from portfolio_rag.infrastructure.corpus.loading import (
     LoadedCorpus,
     load_corpus,
     load_evaluation_cases,
+    validate_evaluation_cases,
 )
 from portfolio_rag.infrastructure.corpus.models import (
     CitationLocation,
@@ -22,4 +23,5 @@ __all__ = [
     "LoadedCorpus",
     "load_corpus",
     "load_evaluation_cases",
+    "validate_evaluation_cases",
 ]

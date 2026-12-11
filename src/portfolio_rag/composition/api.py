@@ -164,7 +164,12 @@ def create_app(
         answer_message_service = AnswerMessageService(
             RetrieveEvidenceService(
                 DbRetrievalRepository(database.sessions),
-                OpenAIEmbedder(key, timeout_seconds=5.0, async_http_client=transport),
+                OpenAIEmbedder(
+                    key,
+                    query_client=openai,
+                    timeout_seconds=5.0,
+                    async_http_client=transport,
+                ),
             ),
             OpenAIAnswerGenerator(openai),
         )

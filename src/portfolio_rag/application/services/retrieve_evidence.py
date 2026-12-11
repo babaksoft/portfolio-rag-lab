@@ -42,6 +42,7 @@ class RetrieveEvidenceService:
         index_id: str | None = None,
         top_k: int = DEFAULT_TOP_K,
         on_index_selected: Callable[[IndexSpecification], None] | None = None,
+        on_query_embedded: Callable[[int | None], None] | None = None,
     ) -> RetrievalResult:
         """Rank evidence against a specific candidate or the active index.
 
@@ -54,6 +55,8 @@ class RetrieveEvidenceService:
                 Maximum number of chunks to return.
             on_index_selected:
                 Optional callback receiving the index before embedding starts.
+            on_query_embedded:
+                Optional callback receiving reported usage before vector validation.
 
         Returns:
             Ranked excerpts and the exact index configuration used.
@@ -82,14 +85,18 @@ class RetrieveEvidenceService:
                         "Query embedder differs from the selected index model"
                     )
 
-                vector = await self._embedder.embed_query(query)
+                embedding = await self._embedder.embed_query(query)
+                if on_query_embedded is not None:
+                    on_query_embedded(embedding.input_tokens)
                 try:
-                    validate_embedding(vector)
+                    validate_embedding(embedding.vector)
                 except ValueError:
                     raise InvalidQueryEmbeddingError(
                         "The query vector is invalid"
                     ) from None
-                evidence = await self._repository.rank(index.index_id, vector, top_k)
+                evidence = await self._repository.rank(
+                    index.index_id, embedding.vector, top_k
+                )
                 outcome = "success" if evidence else "empty"
                 return RetrievalResult(index=index, evidence=evidence)
             finally:

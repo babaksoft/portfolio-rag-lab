@@ -170,3 +170,53 @@ activation time. The baseline uses `text-embedding-3-small` with 1,536
 dimensions for both documents and queries. Exact pgvector cosine ranking
 returns five results by default, breaking equal distances by source ID and
 starting line.
+
+## Run the evaluation benchmark
+
+Use a migrated local database, an OpenAI key configured as for the index
+command, and the complete index ID returned by `retrieval_index.py build`.
+The index can be a candidate. Each case queries the supplied build ID.
+
+```bash
+release=data/portfolio/releases/ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d
+uv run --group serving python scripts/run_evaluation.py \
+  --corpus "$release/corpus" --dataset "$release/evaluation.json" \
+  --index-id "$candidate_index_id" --pricing /tmp/benchmark-pricing.json \
+  --output /tmp/portfolio-baseline-01
+```
+
+Supply the applicable dated rates in USD per million tokens. Replace the
+synthetic rates and source below with the rates and source for your run.
+
+```json
+{
+  "as_of": "2026-12-09",
+  "source": "Synthetic example. Replace with the applicable rate source.",
+  "embedding_model": "openai/text-embedding-3-small",
+  "generation_model": "gpt-5.4-mini-2026-03-17",
+  "embedding_input": "1.00",
+  "generation_input": "2.00",
+  "generation_output": "3.00"
+}
+```
+
+The runner creates a new output directory after verifying the index matches
+the corpus and the pricing matches the configured models. It writes three files.
+
+| File | Contents |
+| --- | --- |
+| `manifest.json` | Schema version, run timestamps and status, Git revision and dirty flag, dataset digest, index and retrieval settings, model IDs, pricing, and case counts. |
+| `evaluation.json` | Exact validated dataset bytes, including expected outcomes, evidence ranges, and required facts. |
+| `cases.jsonl` | One JSON record per case in dataset order. Includes ranked hits, the excerpts sent to generation, the returned answer and citations or a safe error code, timings in milliseconds, provider-reported usage, and estimated costs. |
+
+Costs are serialized as decimal strings in USD. Skipped calls cost zero.
+An attempted call whose usage or rate is unavailable has a null cost.
+The case total is null if either component is unknown. Estimates use the
+supplied input and output rates and cover query embeddings and answer
+generation. They exclude indexing, and the calculation applies the supplied
+generation input rate to all input tokens.
+
+A classified provider failure is saved and subsequent cases still run. The
+command exits with status 1 if any case had an execution error. An interrupted
+run keeps the records already written and its manifest remains `running`.
+Use a fresh output directory for another run.

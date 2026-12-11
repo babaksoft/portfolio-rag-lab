@@ -21,6 +21,7 @@ APPLICATION_CONTRACTS = (
     "portfolio_rag.application.SigningKeyError",
     "portfolio_rag.application.AnswerError",
     "portfolio_rag.application.AnswerErrorCode",
+    "portfolio_rag.application.AnswerExecution",
     "portfolio_rag.application.AnswerMessageResult",
     "portfolio_rag.application.EMBEDDING_DIMENSIONS",
     "portfolio_rag.application.GeneratedAnswer",
@@ -28,6 +29,7 @@ APPLICATION_CONTRACTS = (
     "portfolio_rag.application.ProposedAnswer",
     "portfolio_rag.application.EvidenceChunk",
     "portfolio_rag.application.IndexSpecification",
+    "portfolio_rag.application.QueryEmbedding",
     "portfolio_rag.application.RankedEvidence",
 )
 HTTP_DOMAIN_TYPES = (
