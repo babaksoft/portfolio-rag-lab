@@ -8,6 +8,7 @@ from portfolio_rag.infrastructure.providers.corpus_openai import (
     OpenAICorpusGenerator,
     reasoning_effort,
 )
+from portfolio_rag.infrastructure.providers.ragas_judge import open_ragas_judge
 
 __all__ = [
     "MAX_OUTPUT_TOKENS",
@@ -15,5 +16,6 @@ __all__ = [
     "SOL_MODEL",
     "CorpusModel",
     "OpenAICorpusGenerator",
+    "open_ragas_judge",
     "reasoning_effort",
 ]

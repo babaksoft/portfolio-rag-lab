@@ -28,6 +28,8 @@ APPLICATION_CONTRACTS = (
     "portfolio_rag.application.GenerationAttempt",
     "portfolio_rag.application.ProposedAnswer",
     "portfolio_rag.application.EvidenceChunk",
+    "portfolio_rag.application.FaithfulnessJudge",
+    "portfolio_rag.application.FaithfulnessJudgeError",
     "portfolio_rag.application.IndexSpecification",
     "portfolio_rag.application.QueryEmbedding",
     "portfolio_rag.application.RankedEvidence",

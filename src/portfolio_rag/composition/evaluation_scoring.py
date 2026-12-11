@@ -1,10 +1,8 @@
 """Read completed benchmark runs and publish deterministic score artifacts."""
 
 from collections.abc import Iterable
-from hashlib import sha256
 from math import fsum
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,8 +11,10 @@ from portfolio_rag.application.services import (
     EvaluationCaseScore,
     ScoreEvaluationCaseService,
 )
-from portfolio_rag.infrastructure.corpus import EvaluationDataset
-from portfolio_rag.infrastructure.evaluation import CaseRecord, RunManifest
+from portfolio_rag.infrastructure.evaluation import (
+    load_saved_run,
+    write_score_artifact,
+)
 
 
 class _MetricSummary(BaseModel):
@@ -101,23 +101,7 @@ def score_saved_run(directory: Path) -> Path:
         ValueError:
             Run data is incomplete, incompatible, or inconsistent.
     """
-    manifest_bytes = (directory / "manifest.json").read_bytes()
-    manifest = RunManifest.model_validate_json(manifest_bytes)
-    if manifest.state != "complete":
-        raise ValueError("Only complete runs can be scored")
-
-    dataset_bytes = (directory / "evaluation.json").read_bytes()
-    dataset_digest = sha256(dataset_bytes).hexdigest()
-    if dataset_digest != manifest.dataset_sha256:
-        raise ValueError("Saved dataset digest does not match the manifest")
-    dataset = EvaluationDataset.model_validate_json(dataset_bytes)
-
-    case_bytes = (directory / "cases.jsonl").read_bytes()
-    records = tuple(
-        CaseRecord.model_validate_json(line) for line in case_bytes.splitlines()
-    )
-    _validate_run(manifest, dataset, records)
-
+    run = load_saved_run(directory)
     scorer = ScoreEvaluationCaseService()
     scores = tuple(
         scorer.execute(
@@ -130,15 +114,15 @@ def score_saved_run(directory: Path) -> Path:
                 for location in case.expected_evidence
             ),
             execution=record.execution,
-            corpus_version=dataset.corpus_version,
+            corpus_version=run.dataset.corpus_version,
         )
-        for case, record in zip(dataset.cases, records, strict=True)
+        for case, record in zip(run.dataset.cases, run.records, strict=True)
     )
     report = _RunScores(
-        manifest_sha256=sha256(manifest_bytes).hexdigest(),
-        dataset_sha256=dataset_digest,
-        cases_sha256=sha256(case_bytes).hexdigest(),
-        top_k=manifest.top_k,
+        manifest_sha256=run.digests.manifest_sha256,
+        dataset_sha256=run.digests.dataset_sha256,
+        cases_sha256=run.digests.cases_sha256,
+        top_k=run.manifest.top_k,
         case_count=len(scores),
         execution_errors=sum(score.error_code is not None for score in scores),
         recall_at_k=_summarize([score.recall_at_k for score in scores]),
@@ -147,58 +131,8 @@ def score_saved_run(directory: Path) -> Path:
         cases=scores,
     )
     destination = directory / "scores.json"
-    with NamedTemporaryFile(dir=directory, delete=False) as pending:
-        temporary = Path(pending.name)
-        try:
-            pending.write((report.model_dump_json(indent=2) + "\n").encode("utf-8"))
-            pending.close()
-            temporary.replace(destination)
-        finally:
-            temporary.unlink(missing_ok=True)
+    write_score_artifact(destination, report, replace=True)
     return destination
-
-
-def _validate_run(
-    manifest: RunManifest, dataset: EvaluationDataset, records: tuple[CaseRecord, ...]
-) -> None:
-    """Check input alignment before attributing scores to a completed run.
-
-    Args:
-        manifest:
-            Saved completed run metadata.
-        dataset:
-            Retained benchmark expectations.
-        records:
-            Saved case executions in file order.
-
-    Raises:
-        ValueError:
-            Case, corpus, index, cutoff, or outcome metadata is inconsistent.
-    """
-    case_ids = tuple(case.case_id for case in dataset.cases)
-    if (
-        len(set(case_ids)) != len(case_ids)
-        or manifest.case_count != len(case_ids)
-        or tuple(record.case_id for record in records) != case_ids
-    ):
-        raise ValueError("Saved case IDs or order do not match the dataset")
-    if (
-        dataset.corpus_version != manifest.index.corpus_version
-        or manifest.index_id != manifest.index.index_id
-    ):
-        raise ValueError("Saved corpus or index does not match the manifest")
-    if manifest.execution_errors != sum(
-        record.execution.error_code is not None for record in records
-    ):
-        raise ValueError("Saved execution error count does not match the manifest")
-    for record in records:
-        execution = record.execution
-        if (
-            execution.top_k != manifest.top_k
-            or execution.index not in (None, manifest.index)
-            or (execution.result is None) == (execution.error_code is None)
-        ):
-            raise ValueError(f"{record.case_id}: inconsistent saved execution metadata")
 
 
 def _summarize(scores: Iterable[float | bool | None]) -> _MetricSummary:

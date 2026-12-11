@@ -71,3 +71,20 @@
   scores and rejection of mismatched dataset bytes and case order.
 - Ran the scoring command on the saved fixture. The full quality suite passed
   with 109 tests against a disposable migrated pgvector database.
+
+## Slice 5 — Add offline Ragas Faithfulness
+
+- Added the [saved-run Faithfulness command](../../../data/portfolio/README.md#judge-faithfulness-on-a-saved-run).
+  It validates the same inputs as deterministic scoring and writes a new
+  artifact for each pass with the judge configuration and case results.
+- Verified with a stub that the scorer passes the original question, saved
+  answer, and ordered generation excerpts to the judge. The fixture includes a
+  supported claim about provenance and an unsupported claim about passwords
+  found only in an excerpt that generation never received.
+- Ran the Ragas command with mocked OpenAI completions and verified the saved
+  scores for supported, unsupported, and undefined cases. The full quality
+  suite passed with 110 tests against a disposable migrated pgvector database.
+- Attempted to calibrate `gpt-5.4-mini-2026-03-17` on those synthetic cases.
+  OpenAI rejected the configured credential, so live judge agreement is still
+  unverified. Run the hand-reviewed comparison before using aggregate
+  Faithfulness scores to compare configurations.
