@@ -14,8 +14,9 @@ respect the [framework-neutral boundary](0002-framework-neutral-domain-boundary.
 
 ## Decision
 
-Use LlamaIndex Core and the integrations exercised by the baseline for document
-processing and model adapters. Keep ranked pgvector retrieval, evidence selection,
+Use LlamaIndex for document processing and document embeddings. Use the OpenAI
+SDK for query embeddings to retain provider-reported token usage and for
+answer generation. Keep ranked pgvector retrieval, evidence selection,
 citation mapping, and abstention explicit in the application and its adapters.
 Translate framework values at the boundary. Keep PostgreSQL with pgvector as
 the durable retrieval store.

@@ -30,7 +30,7 @@ _ABSTENTION = "I don't have enough evidence in the portfolio to answer that ques
 
 
 class AnswerMessageService:
-    """Answer one message using the active portfolio index."""
+    """Answer one message using an active or explicitly selected index."""
 
     def __init__(
         self, retrieval: RetrieveEvidenceService, generator: AnswerGenerator
@@ -39,7 +39,7 @@ class AnswerMessageService:
 
         Args:
             retrieval:
-                Use case that retrieves over the active index.
+                Use case that retrieves over the selected index.
             generator:
                 Generator that accepts ranked excerpts.
         """
@@ -47,13 +47,19 @@ class AnswerMessageService:
         self._generator: AnswerGenerator = generator
 
     async def execute(
-        self, message: str, *, capture: Callable[[AnswerExecution], None] | None = None
+        self,
+        message: str,
+        *,
+        index_id: str | None = None,
+        capture: Callable[[AnswerExecution], None] | None = None,
     ) -> AnswerMessageResult:
         """Generate an answer and resolve every citation against sent evidence.
 
         Args:
             message:
                 Validated nonblank question.
+            index_id:
+                Explicit build to query, or None to use the active build.
             capture:
                 Optional callback receiving the execution after a result or expected
                 failure. The record can contain portfolio excerpts and answer text.
@@ -67,7 +73,9 @@ class AnswerMessageService:
         """
         record = _AnswerExecutionRecorder(capture)
         try:
-            retrieval = await self._retrieve(message, record.on_index_selected)
+            retrieval = await self._retrieve(
+                message, index_id, record if capture is not None else None
+            )
             record.retrieval_completed(retrieval)
             if retrieval.evidence:
                 record.generation_started()
@@ -87,15 +95,18 @@ class AnswerMessageService:
     async def _retrieve(
         self,
         message: str,
-        on_index_selected: Callable[[IndexSpecification], None] | None,
+        index_id: str | None,
+        record: "_AnswerExecutionRecorder | None",
     ) -> RetrievalResult:
         """Retrieve evidence and classify expected lookup failures.
 
         Args:
             message:
                 Question to retrieve against.
-            on_index_selected:
-                Optional callback receiving the selected index before embedding.
+            index_id:
+                Explicit build to query, if supplied.
+            record:
+                Optional execution recorder.
 
         Returns:
             Ranked excerpts and the selected index.
@@ -105,10 +116,15 @@ class AnswerMessageService:
                 The index is unavailable or query embedding failed.
         """
         try:
-            if on_index_selected is None:
+            if record is None and index_id is None:
                 return await self._retrieval.execute(message)
             return await self._retrieval.execute(
-                message, on_index_selected=on_index_selected
+                message,
+                index_id=index_id,
+                on_index_selected=record.record_index if record is not None else None,
+                on_query_embedded=record.record_query_usage
+                if record is not None
+                else None,
             )
         except RetrievalIndexUnavailableError:
             raise AnswerError("index_unavailable") from None
@@ -129,22 +145,14 @@ class _AnswerExecutionRecorder:
         self._started: float = perf_counter()
         self._callback: Callable[[AnswerExecution], None] | None = capture
         self._index: IndexSpecification | None = None
+        self._query_input_tokens: int | None = None
         self._ranked_evidence: tuple[RankedEvidence, ...] | None = None
         self._retrieval_finished: float | None = None
         self._generation: GenerationAttempt | None = None
         self._generation_started: float | None = None
         self._generation_finished: float | None = None
 
-    @property
-    def on_index_selected(self) -> Callable[[IndexSpecification], None] | None:
-        """Get the index selection hook for this execution.
-
-        Returns:
-            A hook that records the selected index when capture is enabled.
-        """
-        return self._record_index if self._callback is not None else None
-
-    def _record_index(self, index: IndexSpecification) -> None:
+    def record_index(self, index: IndexSpecification) -> None:
         """Retain the selected index even if retrieval subsequently fails.
 
         Args:
@@ -152,6 +160,15 @@ class _AnswerExecutionRecorder:
                 Index selected for the query.
         """
         self._index = index
+
+    def record_query_usage(self, input_tokens: int | None) -> None:
+        """Retain query embedding usage before validating the vector.
+
+        Args:
+            input_tokens:
+                Provider-reported usage, if available.
+        """
+        self._query_input_tokens = input_tokens
 
     def retrieval_completed(self, retrieval: RetrievalResult) -> None:
         """Record the retrieval end time and ranked hits.
@@ -234,6 +251,7 @@ class _AnswerExecutionRecorder:
                     self._ranked_evidence is not None
                     or error_code != "index_unavailable"
                 ),
+                query_embedding_input_tokens=self._query_input_tokens,
                 result=result,
                 abstention_reason=self._abstention_reason(result),
                 error_code=error_code,

@@ -16,6 +16,7 @@ from portfolio_rag.application import (
     IndexSpecification,
     ProposedAnswer,
     ProposedClaim,
+    QueryEmbedding,
     RankedEvidence,
     RetrievalResult,
 )
@@ -171,7 +172,9 @@ async def test_captures_answer_execution(
         find_index=AsyncMock(return_value=None if scenario == "no_index" else index),
         rank=AsyncMock(return_value=evidence),
     )
-    embed_query = AsyncMock(return_value=[1.0] + [0.0] * 1535)
+    embed_query = AsyncMock(
+        return_value=QueryEmbedding(vector=[1.0] + [0.0] * 1535, input_tokens=8)
+    )
     if scenario == "embedding_failure":
         embed_query.side_effect = AnswerError("provider_timeout")
     embedder = Mock(model_id="fake", embed_query=embed_query)
@@ -199,7 +202,9 @@ async def test_captures_answer_execution(
         None if scenario in {"no_index", "embedding_failure"} else evidence
     )
     assert capture.query_embedding_attempted is (scenario != "no_index")
-    assert capture.query_embedding_input_tokens is None
+    assert capture.query_embedding_input_tokens == (
+        None if scenario in {"no_index", "embedding_failure"} else 8
+    )
     assert capture.result == result
     assert capture.abstention_reason == abstention_reason
     assert capture.error_code == error_code

@@ -5,7 +5,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from openai import OpenAIError
+from openai import AsyncOpenAI, OpenAIError
 from sqlalchemy.exc import SQLAlchemyError
 
 from portfolio_rag import configure_structured_logging
@@ -138,20 +138,26 @@ async def _run(arguments: argparse.Namespace) -> None:
             )
             return
 
-        embedder = OpenAIEmbedder(load_openai_key(_ROOT / ".env"))
-        if arguments.command == "build":
-            corpus = load_corpus(arguments.corpus_dir)
-            index = await BuildRetrievalIndexService(repository, embedder).execute(
-                corpus.version, CHUNKING_REVISION, prepare_chunks(corpus)
-            )
-            print(json.dumps({"index_id": index.index_id, **index.model_dump()}))
-        else:
-            result = await RetrieveEvidenceService(repository, embedder).execute(
-                arguments.question, index_id=arguments.index_id, top_k=arguments.top_k
-            )
-            print(
-                json.dumps({"index_id": result.index.index_id, **result.model_dump()})
-            )
+        key = load_openai_key(_ROOT / ".env")
+        async with AsyncOpenAI(api_key=key.get_secret_value(), max_retries=0) as client:
+            embedder = OpenAIEmbedder(key, query_client=client)
+            if arguments.command == "build":
+                corpus = load_corpus(arguments.corpus_dir)
+                index = await BuildRetrievalIndexService(repository, embedder).execute(
+                    corpus.version, CHUNKING_REVISION, prepare_chunks(corpus)
+                )
+                print(json.dumps({"index_id": index.index_id, **index.model_dump()}))
+            else:
+                result = await RetrieveEvidenceService(repository, embedder).execute(
+                    arguments.question,
+                    index_id=arguments.index_id,
+                    top_k=arguments.top_k,
+                )
+                print(
+                    json.dumps(
+                        {"index_id": result.index.index_id, **result.model_dump()}
+                    )
+                )
     finally:
         await database.dispose()
 

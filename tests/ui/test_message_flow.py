@@ -15,7 +15,12 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import SpanKind, StatusCode
 from streamlit.testing.v1 import AppTest
 
-from portfolio_rag.application import EvidenceChunk, IndexSpecification, RankedEvidence
+from portfolio_rag.application import (
+    EvidenceChunk,
+    IndexSpecification,
+    QueryEmbedding,
+    RankedEvidence,
+)
 from portfolio_rag.application.services import (
     AnswerMessageService,
     RetrieveEvidenceService,
@@ -171,7 +176,10 @@ def test_streamlit_message_flow(
         rank=AsyncMock(return_value=() if scenario == "empty" else evidence),
     )
     vector = [1.0] + [0.0] * 1535
-    embedder = Mock(model_id="fake", embed_query=AsyncMock(return_value=vector))
+    embedder = Mock(
+        model_id="fake",
+        embed_query=AsyncMock(return_value=QueryEmbedding(vector=vector)),
+    )
     provider = Mock(return_value=_provider_response(scenario))
     if scenario == "provider_timeout":
         provider.side_effect = httpx.ReadTimeout("private provider timeout")

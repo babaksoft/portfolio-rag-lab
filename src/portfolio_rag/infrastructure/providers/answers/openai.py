@@ -5,7 +5,7 @@ import json
 import logging
 import re
 from time import perf_counter
-from typing import Final
+from typing import ClassVar, Final
 
 from openai import APIError, APITimeoutError, AsyncOpenAI
 from openai.types.responses import ResponseFormatTextJSONSchemaConfigParam
@@ -19,7 +19,6 @@ from portfolio_rag.application import (
     ProposedAnswer,
 )
 
-_MODEL: Final = "gpt-5.4-mini-2026-03-17"
 _GENERATION_TIMEOUT_SECONDS: Final = 12.0
 _MAX_INPUT_TOKENS: Final = 8000
 _MAX_OUTPUT_TOKENS: Final = 1024
@@ -78,7 +77,14 @@ def _bounded_input(question: str, excerpts: tuple[str, ...]) -> tuple[str, int]:
 
 
 class OpenAIAnswerGenerator:
-    """Submit one structured Responses API request per answer attempt."""
+    """Submit one structured Responses API request per answer attempt.
+
+    Attributes:
+        model_id:
+            Configured generation model snapshot.
+    """
+
+    model_id: ClassVar[str] = "gpt-5.4-mini-2026-03-17"
 
     def __init__(self, client: AsyncOpenAI) -> None:
         """Bind the process-owned OpenAI client.
@@ -108,7 +114,9 @@ class OpenAIAnswerGenerator:
                 The provider failed, timed out, or returned malformed output.
         """
         prompt, excerpt_count = _bounded_input(question, excerpts)
-        attempt = GenerationAttempt(excerpt_count=excerpt_count, requested_model=_MODEL)
+        attempt = GenerationAttempt(
+            excerpt_count=excerpt_count, requested_model=self.model_id
+        )
         if not excerpt_count:
             return GeneratedAnswer(
                 proposal=ProposedAnswer(status="abstained", claims=()), attempt=attempt
@@ -117,15 +125,15 @@ class OpenAIAnswerGenerator:
         started = perf_counter()
         telemetry: dict[str, str | int | float] = {
             "event": "generation_completed",
-            "requested_model": _MODEL,
+            "requested_model": self.model_id,
             "outcome": "failure",
         }
         with operation_span("generate answer", inference_kind="LLM") as span:
-            span.set_attribute("llm.model_name", _MODEL)
+            span.set_attribute("llm.model_name", self.model_id)
             try:
                 async with asyncio.timeout(_GENERATION_TIMEOUT_SECONDS):
                     response = await self._client.responses.create(
-                        model=_MODEL,
+                        model=self.model_id,
                         reasoning={"effort": "low"},
                         instructions=_INSTRUCTIONS,
                         input=prompt,
@@ -138,7 +146,7 @@ class OpenAIAnswerGenerator:
                 usage = response.usage
                 attempt = GenerationAttempt(
                     excerpt_count=excerpt_count,
-                    requested_model=_MODEL,
+                    requested_model=self.model_id,
                     returned_model=response.model,
                     input_tokens=usage.input_tokens if usage is not None else None,
                     output_tokens=usage.output_tokens if usage is not None else None,
@@ -152,7 +160,7 @@ class OpenAIAnswerGenerator:
                     span.set_attribute(
                         "llm.token_count.completion", usage.output_tokens
                     )
-                if response.status != "completed" or response.model != _MODEL:
+                if response.status != "completed" or response.model != self.model_id:
                     raise AnswerError("invalid_answer")
 
                 proposal = ProposedAnswer.model_validate_json(

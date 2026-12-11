@@ -123,6 +123,26 @@ class RetrievalResult(BaseModel):
     )
 
 
+class QueryEmbedding(BaseModel):
+    """Provider result for one embedded question.
+
+    Attributes:
+        vector:
+            Query vector in the document embedding space.
+        input_tokens:
+            Provider-reported input tokens, when available.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    vector: list[float] = Field(
+        description="Query vector in the index embedding space."
+    )
+    input_tokens: int | None = Field(
+        default=None, ge=0, description="Reported input tokens, or null if unavailable."
+    )
+
+
 class Embedder(Protocol):
     """Produce document and query vectors in a single embedding space.
 
@@ -152,7 +172,7 @@ class Embedder(Protocol):
         """
         ...
 
-    async def embed_query(self, query: str) -> list[float]:
+    async def embed_query(self, query: str) -> QueryEmbedding:
         """Embed a retrieval query.
 
         Args:
@@ -160,7 +180,7 @@ class Embedder(Protocol):
                 Nonblank question to embed.
 
         Returns:
-            A vector in the same space as the document embeddings.
+            Vector in the document embedding space and any reported input usage.
         """
         ...
 

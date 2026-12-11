@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from portfolio_rag.application import EMBEDDING_DIMENSIONS
+from portfolio_rag.application import EMBEDDING_DIMENSIONS, QueryEmbedding
 from portfolio_rag.application.services import (
     ActivateRetrievalIndexService,
     BuildRetrievalIndexService,
@@ -49,7 +49,7 @@ class _SeedEmbedder:
             for text in texts
         ]
 
-    async def embed_query(self, query: str) -> list[float]:
+    async def embed_query(self, query: str) -> QueryEmbedding:
         """Embed the snapshot question used in the test.
 
         Args:
@@ -57,9 +57,9 @@ class _SeedEmbedder:
                 Question passed through the retrieval service.
 
         Returns:
-            Unit vector matching the expected snapshot section.
+            Query embedding matching the expected snapshot section.
         """
-        return _embedding(1)
+        return QueryEmbedding(vector=_embedding(1))
 
 
 def _embedding(coordinate: int) -> list[float]:
