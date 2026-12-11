@@ -124,6 +124,8 @@ execution errors.
 
 ## Slice 7 — Run and record the baseline
 
+**Status** — Complete (2026-12-11)
+
 **Outcome** — Establish the reference run for later comparisons.
 
 **Scope and artifacts** — Run the full pinned benchmark, complete the fact

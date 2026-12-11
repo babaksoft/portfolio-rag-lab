@@ -1,0 +1,9 @@
+{
+  "as_of": "2026-12-11",
+  "source": "OpenAI standard API rates in USD per million tokens. Generation input uses the uncached rate. https://developers.openai.com/api/docs/models/text-embedding-3-small and https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+  "embedding_model": "openai/text-embedding-3-small",
+  "generation_model": "gpt-5.4-mini-2026-03-17",
+  "embedding_input": "0.02",
+  "generation_input": "0.75",
+  "generation_output": "4.50"
+}
