@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "corpus_version": "ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d",
+  "cases": [
+    {
+      "case_id": "diag-tune-evolution-evaluator",
+      "question": "What does EvolutionEvaluator check before a Characters proposal can proceed?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "It checks proposal provenance, scope, source, revisions, and evidence eligibility."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-characters", "start_line": 10, "end_line": 10}
+      ]
+    },
+    {
+      "case_id": "diag-tune-characters-timeline",
+      "question": "In Chat Buddy Characters Timeline, does opening a closed day let me retry or fork its transcript?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Closed days are readable but immutable and cannot be forked.",
+        "Retry and branching are confined to the latest open day."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-characters", "start_line": 6, "end_line": 6}
+      ]
+    },
+    {
+      "case_id": "diag-tune-chat-buddy-memory-scope",
+      "question": "In Chat Buddy, do extracted memories persist across conversations, or are they tied to a Storyline or Timeline continuity?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "In general Chat, current active memory revisions are eligible across Chat conversations if they fit the prompt budget.",
+        "Characters Storyline and Timeline use their own branch- and time-aware memory, and Characters never receives general Chat memories."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-chat", "start_line": 12, "end_line": 12},
+        {"source_id": "chat-buddy-characters", "start_line": 6, "end_line": 6}
+      ]
+    },
+    {
+      "case_id": "diag-tune-lab-and-desk-citations",
+      "question": "Compare what the Lab's offline corpus validator and the Support Desk draft citation check verify. Does either establish factual support?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The Lab validator checks the pinned corpus and dataset structure and verifies that evidence line ranges resolve to nonblank Markdown.",
+        "Support Desk verifies that a cited source was returned by lookup in the same run.",
+        "Neither check establishes factual support."
+      ],
+      "expected_evidence": [
+        {"source_id": "portfolio-rag-lab-overview", "start_line": 7, "end_line": 7},
+        {"source_id": "support-desk-overview", "start_line": 7, "end_line": 7}
+      ]
+    },
+    {
+      "case_id": "diag-tune-chat-memory-count",
+      "question": "What is the maximum number of active extracted memories general Chat can include in a single prompt?",
+      "expected_outcome": "abstain"
+    }
+  ]
+}

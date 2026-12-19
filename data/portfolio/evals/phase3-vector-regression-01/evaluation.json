@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "corpus_version": "ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d",
+  "cases": [
+    {
+      "case_id": "lab-message-placeholder",
+      "question": "If I submit a valid question in the Portfolio Retrieval Lab snapshot, what path does it take and what comes back?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The Streamlit UI sends the request through its typed HTTP client to FastAPI.",
+        "FastAPI validates the request, resolves the caller, and delegates the message to an application service.",
+        "The response is a non-factual placeholder flagged with is_placeholder and includes a correlation ID.",
+        "The endpoint performs no live retrieval or factual answer generation."
+      ],
+      "expected_evidence": [
+        {"source_id": "portfolio-rag-lab-overview", "start_line": 5, "end_line": 5}
+      ]
+    },
+    {
+      "case_id": "lab-offline-validator",
+      "question": "What can the Lab's offline validator establish about the seed corpus and its citations?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "It checks the manifest, exact file set, and content hashes.",
+        "It checks the case structure and pinned corpus version, and confirms that citation ranges resolve to nonblank Markdown.",
+        "Factual support requires separate review, and the validator does not run retrieval."
+      ],
+      "expected_evidence": [
+        {"source_id": "portfolio-rag-lab-overview", "start_line": 7, "end_line": 7}
+      ]
+    },
+    {
+      "case_id": "lab-planned-retrieval-and-evidence",
+      "question": "What retrieval baseline does the Lab plan to build, and can it cite an earlier answer as evidence for a new factual claim?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The plan is to build deterministic retrieval and cited answers first, then compare bounded agentic retrieval against that baseline.",
+        "Factual claims require evidence selected for the current turn.",
+        "Conversation history can clarify intent but cannot serve as evidence."
+      ],
+      "expected_evidence": [
+        {"source_id": "portfolio-rag-lab-overview", "start_line": 11, "end_line": 11}
+      ]
+    },
+    {
+      "case_id": "support-desk-draft-and-account-scope",
+      "question": "Can a Support Desk operator use the implemented Boardlight workflow to verify that a customer's Pro subscription is active?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The implemented workflow provides general Boardlight product guidance and returns an unreviewed draft with versioned citations or an explicit insufficient_evidence result.",
+        "It cannot verify an individual customer's subscription status, membership, or payment.",
+        "Account tools and case workflows are planned."
+      ],
+      "expected_evidence": [
+        {"source_id": "support-desk-overview", "start_line": 5, "end_line": 5},
+        {"source_id": "support-desk-overview", "start_line": 11, "end_line": 11}
+      ]
+    },
+    {
+      "case_id": "support-desk-reference-guardrails",
+      "question": "How is Support Desk's Boardlight reference lookup bounded, and what does the citation check guarantee?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The Agents SDK agent can use a read-only tool to select from four packaged v1 Markdown sources.",
+        "The tool allows at most two lookups and four unique source IDs per lookup.",
+        "A draft is rejected if lookup was skipped or if a cited source was not returned in the same run.",
+        "The check establishes citation provenance. Whether a source supports a claim needs a separate check."
+      ],
+      "expected_evidence": [
+        {"source_id": "support-desk-overview", "start_line": 7, "end_line": 7}
+      ]
+    },
+    {
+      "case_id": "support-desk-refund-smoke-test",
+      "question": "What did the live Boardlight smoke test establish about board capacity and refunds?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The board-capacity answer met its evidence expectation.",
+        "The refund question returned insufficient_evidence after inspecting the plan and upgrade documents.",
+        "The evidence gap does not establish that Boardlight has no separate refund policy."
+      ],
+      "expected_evidence": [
+        {"source_id": "support-desk-overview", "start_line": 7, "end_line": 7}
+      ]
+    },
+    {
+      "case_id": "chat-context-budget",
+      "question": "When a general Chat conversation approaches the selected model's context limit, what stays in the prompt and what can be dropped?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Prompt capacity reserves space for the requested or default output and fixed prompt overhead.",
+        "The current input appears once. An active summary and the configured minimum of recent uncovered complete turns are mandatory when present.",
+        "Active memories are tried by most recent update, followed by extra uncovered turns newest first. Optional items that do not fit are skipped whole.",
+        "Incomplete output is excluded and the response provider is not called if mandatory context still cannot fit."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-chat", "start_line": 6, "end_line": 6}
+      ]
+    },
+    {
+      "case_id": "chat-summary-and-memory",
+      "question": "What is the difference between a rolling summary and an extracted memory in general Chat, and can either reach Characters?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The rolling summary compresses older completed turns within one conversation and records the newest assistant message covered.",
+        "Extraction uses the exact committed user and assistant turn. Current active memory revisions are eligible across Chat conversations as the prompt budget allows.",
+        "Characters receives neither general Chat summaries nor general Chat memories."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-chat", "start_line": 9, "end_line": 9},
+        {"source_id": "chat-buddy-chat", "start_line": 12, "end_line": 12}
+      ]
+    },
+    {
+      "case_id": "chat-memory-lifecycle",
+      "question": "What happens to extracted Chat memories when their source conversation is deleted, and how can a user remove a memory?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Deleting the conversation removes its summaries and leaves its extracted memories with their source marked unavailable.",
+        "A user can reversibly exclude or reactivate a memory.",
+        "Permanently purging a memory removes its revision history and provenance."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-chat", "start_line": 12, "end_line": 12}
+      ]
+    },
+    {
+      "case_id": "characters-continuity-modes",
+      "question": "How does Chat Buddy Characters handle history differently in Ongoing, Storyline, and Timeline?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Ongoing is continuous and branchable, keeps a rolling summary, and has no extracted long-term memory.",
+        "Storyline organizes a continuity into scenes. Branching from an older scene with later history requires a reviewed independent fork.",
+        "Timeline creates days using the captured timezone as interaction begins. Closed days are readable, with retry and branching confined to the latest open day.",
+        "Only the current day's transcript supplies Timeline short-term history. Eligible memory and evolution carry across days."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-characters", "start_line": 6, "end_line": 6}
+      ]
+    },
+    {
+      "case_id": "characters-evolution-acceptance",
+      "question": "How does an accepted relationship change in Characters go from a completed selected turn to durable state?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The service verifies the completed turn on the selected path and reserves an idempotent effect for the persona checkpoint.",
+        "The strategy receives a bounded snapshot and proposes typed changes, each citing the new turn.",
+        "Application validation checks evidence and policy and rejects a failed proposal as a whole. A valid empty proposal records no change.",
+        "Acceptance commits the terminal effect, an immutable event per command, and both projection caches in one transaction."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-characters", "start_line": 9, "end_line": 11}
+      ]
+    },
+    {
+      "case_id": "characters-evolution-replay-and-correction",
+      "question": "What happens to a Characters persona adaptation when I switch branches, and how can I inspect or correct it?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Replay starts from the reviewed starting relationship and no adaptations, using accepted events whose exact cited exchanges remain selected.",
+        "Switching branches can deactivate an event and reselecting its evidence can restore eligibility.",
+        "The Relationship evolution panel exposes active adaptations and the supporting user and persona exchanges.",
+        "On an active continuity, excluding, replacing, or restoring an interpretation appends a correction and leaves the original event and transcript intact."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-characters", "start_line": 12, "end_line": 12},
+        {"source_id": "chat-buddy-characters", "start_line": 17, "end_line": 17}
+      ]
+    },
+    {
+      "case_id": "boardlight-refund-window",
+      "question": "How many days after a Boardlight Pro payment can a customer request a refund?",
+      "expected_outcome": "abstain"
+    },
+    {
+      "case_id": "characters-standalone-release-date",
+      "question": "On what date will Chat Buddy Characters launch as a standalone application?",
+      "expected_outcome": "abstain"
+    }
+  ]
+}
