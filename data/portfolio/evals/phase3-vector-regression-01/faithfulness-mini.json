@@ -1,0 +1,86 @@
+{
+  "manifest_sha256": "104845e38d29815a73e775f36cd3dd389805bb1948df61d73d5150e34eb6e4ad",
+  "dataset_sha256": "dff5c2260ce3ba14b2ee246f50dca14bc4e6bc7b2b1bd4c2254037a99227191b",
+  "cases_sha256": "ba5f72af151a316a1742091ca25a95f50ffab5d3a56acdeb45d720977e316ff1",
+  "schema_version": 1,
+  "judge": {
+    "model": "gpt-5.4-mini-2026-03-17",
+    "provider": "openai",
+    "ragas_version": "0.4.4",
+    "max_output_tokens": 4096
+  },
+  "cases": [
+    {
+      "case_id": "lab-message-placeholder",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "lab-offline-validator",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "lab-planned-retrieval-and-evidence",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "support-desk-draft-and-account-scope",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "support-desk-reference-guardrails",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "support-desk-refund-smoke-test",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "chat-context-budget",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "chat-summary-and-memory",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "chat-memory-lifecycle",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "characters-continuity-modes",
+      "status": "scored",
+      "score": 0.9375
+    },
+    {
+      "case_id": "characters-evolution-acceptance",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "characters-evolution-replay-and-correction",
+      "status": "scored",
+      "score": 0.9444444444444444
+    },
+    {
+      "case_id": "boardlight-refund-window",
+      "status": "abstained",
+      "score": null
+    },
+    {
+      "case_id": "characters-standalone-release-date",
+      "status": "abstained",
+      "score": null
+    }
+  ],
+  "scored_count": 12,
+  "mean": 0.9901620370370371
+}

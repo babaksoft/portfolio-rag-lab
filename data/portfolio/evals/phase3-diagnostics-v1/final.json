@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "corpus_version": "ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d",
+  "cases": [
+    {
+      "case_id": "diag-final-lookup-references",
+      "question": "If lookup_references is skipped, what happens to the Support Desk draft?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The application rejects the draft."
+      ],
+      "expected_evidence": [
+        {"source_id": "support-desk-overview", "start_line": 7, "end_line": 7}
+      ]
+    },
+    {
+      "case_id": "diag-final-chat-summary-checkpoint",
+      "question": "In the general Chat area, which item does a durable rolling summary record so a later update can tell where to resume?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "It records the newest assistant message it covers.",
+        "Later updates use that checkpoint to avoid reprocessing covered turns."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-chat", "start_line": 9, "end_line": 9}
+      ]
+    },
+    {
+      "case_id": "diag-final-chat-buddy-summary-scope",
+      "question": "How do Chat Buddy's general Chat and Characters Ongoing use rolling summaries? Does Characters consume the summary from general Chat?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "General Chat and Characters Ongoing each keep their own rolling summary.",
+        "Characters never receives a general Chat summary."
+      ],
+      "expected_evidence": [
+        {"source_id": "chat-buddy-chat", "start_line": 9, "end_line": 9},
+        {"source_id": "chat-buddy-chat", "start_line": 12, "end_line": 12},
+        {"source_id": "chat-buddy-characters", "start_line": 6, "end_line": 6}
+      ]
+    },
+    {
+      "case_id": "diag-final-lab-and-desk-responses",
+      "question": "At the snapshots described in the corpus, how does a valid submission to Portfolio Retrieval Lab differ from a valid Boardlight guidance question in Support Desk?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The Lab returns a non-factual placeholder with a correlation ID and performs no live retrieval or factual answer generation.",
+        "Support Desk returns an unreviewed guidance draft with versioned citations or an explicit insufficient_evidence result."
+      ],
+      "expected_evidence": [
+        {"source_id": "portfolio-rag-lab-overview", "start_line": 5, "end_line": 5},
+        {"source_id": "support-desk-overview", "start_line": 5, "end_line": 5}
+      ]
+    },
+    {
+      "case_id": "diag-final-boardlight-board-limit",
+      "question": "What exact maximum number of boards does a Boardlight Free workspace support?",
+      "expected_outcome": "abstain"
+    }
+  ]
+}

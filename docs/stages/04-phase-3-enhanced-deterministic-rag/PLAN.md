@@ -34,6 +34,10 @@ the repository guide.
 
 ## Slice 1 — Establish the comparison protocol
 
+See the [comparison protocol](COMPARISON-PROTOCOL.md) and
+[implementation record](IMPLEMENTATION.md#slice-1--establish-the-comparison-protocol)
+for the pinned inputs, diagnostic datasets, and clean-checkout reference.
+
 **Outcome** — Identify failures an evidence-selection change can plausibly
 improve and define how to judge candidates before testing them.
 
