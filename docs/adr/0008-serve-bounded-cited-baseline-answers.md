@@ -3,6 +3,9 @@
 - **Status:** Accepted
 - **Date:** 2026-12-01
 
+[ADR-0009](0009-defer-required-cloud-verification-to-phase-5.md) sets the
+delivery timing for live verification.
+
 ## Context
 
 Phase 1 Slice 4 connects the authenticated message API to the active portfolio

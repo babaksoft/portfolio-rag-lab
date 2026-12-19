@@ -1,6 +1,6 @@
 # Phase 2 — Evaluation Foundation
 
-**Status** — In progress
+**Status** — Complete (2026-12-11)
 
 ## Outcome
 
@@ -12,9 +12,9 @@ saved case results and scores that can inform later retrieval changes.
 Start with the
 [14-case corpus release](../../../data/portfolio/releases/ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d/evaluation.json)
 and the accepted [evaluation approach](../../adr/0007-own-rag-evaluation-and-score-with-ragas.md).
-Phase 2 may proceed while [Phase 1 live verification](../02-phase-1-deterministic-baseline-rag/PLAN.md#slice-6--deploy-and-verify-the-baseline)
-is pending. The baseline run needs a runnable pinned index and provider access.
-A configured local environment is sufficient.
+The baseline run needs a runnable pinned index and provider access. A
+configured local environment is sufficient under the
+[delivery model](../../../PLAN.md#delivery-model).
 
 Code estimates include focused tests and count meaningful changes. Review
 mechanical and generated changes separately. Run `./scripts/quality.sh` and
