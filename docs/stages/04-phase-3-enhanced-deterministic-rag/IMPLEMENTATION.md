@@ -88,3 +88,22 @@ does not establish that reordering improves the answer. Both existing
 abstentions reached generation with distractors, which makes the tuning near
 miss a useful control for an evidence-sufficiency rule. The diagnostic sets
 provide additional headroom to test rank, project scope, and false abstentions.
+
+## Slice 2 — Make retrieval configurations reproducible
+
+The API and local benchmark use the same validated startup setting for vector
+retrieval. The configuration preserves exact cosine ranking, the five-excerpt
+cutoff, and source ID and start-line tie-breaking. The API resolves the active
+build, and the benchmark pins the supplied build ID. The
+[benchmark instructions](../../../data/portfolio/README.md#run-the-evaluation-benchmark)
+show how to select a configuration and reproduce it through the API.
+
+New manifests record the strategy and effective cutoff alongside the index
+specification. Case records retain retrieval and generation timings and usage.
+The scorer and reporting tools also accept version 1 manifests and use their
+recorded cutoff for the vector baseline.
+
+On a disposable migrated pgvector database, fixed providers produced the same
+ordered excerpts, cited answers, and abstention through the API and benchmark.
+Rescoring the saved Phase 2 run reproduced its original scores byte-for-byte,
+and reporting used the original Faithfulness and fact-review artifacts.

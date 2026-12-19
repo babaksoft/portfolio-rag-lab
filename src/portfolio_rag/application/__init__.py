@@ -26,6 +26,7 @@ from portfolio_rag.application.identity import (
     SigningKeyError,
 )
 from portfolio_rag.application.retrieval import (
+    DEFAULT_RETRIEVAL_CONFIGURATION,
     DEFAULT_TOP_K,
     EMBEDDING_DIMENSIONS,
     MAX_TOP_K,
@@ -35,12 +36,15 @@ from portfolio_rag.application.retrieval import (
     InvalidQueryEmbeddingError,
     QueryEmbedding,
     RankedEvidence,
+    RetrievalConfiguration,
     RetrievalIndexUnavailableError,
     RetrievalRepository,
     RetrievalResult,
+    RetrievalStrategy,
 )
 
 __all__ = [
+    "DEFAULT_RETRIEVAL_CONFIGURATION",
     "DEFAULT_TOP_K",
     "EMBEDDING_DIMENSIONS",
     "MAX_TOP_K",
@@ -68,8 +72,10 @@ __all__ = [
     "ProposedClaim",
     "QueryEmbedding",
     "RankedEvidence",
+    "RetrievalConfiguration",
     "RetrievalIndexUnavailableError",
     "RetrievalRepository",
     "RetrievalResult",
+    "RetrievalStrategy",
     "SigningKeyError",
 ]

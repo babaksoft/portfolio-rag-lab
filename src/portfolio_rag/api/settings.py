@@ -5,6 +5,11 @@ from typing import Literal, Self
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from portfolio_rag.application import (
+    DEFAULT_RETRIEVAL_CONFIGURATION,
+    RetrievalConfiguration,
+    RetrievalStrategy,
+)
 from portfolio_rag.validation import POSTGRES_IDENTIFIER_PATTERN
 
 
@@ -47,6 +52,8 @@ class ApiSettings(BaseSettings):
             Public application URL allowed as the Cognito logout destination.
         openai_api_key:
             Optional OpenAI credential for serving portfolio messages.
+        retrieval_strategy:
+            Ranking strategy used by the API and local benchmark.
         metrics_enabled:
             Whether the API serves the local Prometheus scrape endpoint.
         log_level:
@@ -164,6 +171,10 @@ class ApiSettings(BaseSettings):
         repr=False,
         description="OpenAI credential for live messages; absent disables provider calls.",
     )
+    retrieval_strategy: RetrievalStrategy = Field(
+        default=DEFAULT_RETRIEVAL_CONFIGURATION.strategy,
+        description="Ranking strategy for the single-turn answer path.",
+    )
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
         default="INFO",
         description="Minimum severity emitted by application structured logging.",
@@ -172,6 +183,15 @@ class ApiSettings(BaseSettings):
         default=False,
         description="Enable the Prometheus scrape endpoint on the API listener.",
     )
+
+    @property
+    def retrieval_configuration(self) -> RetrievalConfiguration:
+        """Resolve the effective answer retrieval configuration.
+
+        Returns:
+            Validated application settings used by the API and benchmark.
+        """
+        return RetrievalConfiguration(strategy=self.retrieval_strategy)
 
     @model_validator(mode="after")
     def validate_authentication_configuration(self) -> Self:

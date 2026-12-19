@@ -170,6 +170,7 @@ def create_app(
                     timeout_seconds=5.0,
                     async_http_client=transport,
                 ),
+                configuration=api_settings.retrieval_configuration,
             ),
             OpenAIAnswerGenerator(openai),
         )

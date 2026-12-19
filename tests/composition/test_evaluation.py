@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, Mock, call
 
 import pytest
+from pydantic import ValidationError
 
 from portfolio_rag.application import (
     AnswerError,
@@ -145,6 +146,13 @@ async def test_saves_pinned_benchmark_run(tmp_path: Path, mismatch: bool) -> Non
 
     assert await run() == 1
     manifest = RunManifest.model_validate_json((output / "manifest.json").read_bytes())
+    assert manifest.schema_version == 2
+    assert manifest.retrieval is not None
+    assert manifest.retrieval.model_dump() == {"strategy": "vector", "top_k": 5}
+    with pytest.raises(ValidationError, match="require retrieval settings"):
+        RunManifest.model_validate(manifest.model_dump(exclude={"retrieval"}))
+    with pytest.raises(ValidationError, match="do not match the manifest"):
+        RunManifest.model_validate({**manifest.model_dump(), "top_k": 4})
     dataset_bytes = dataset_path.read_bytes()
     assert (output / "evaluation.json").read_bytes() == dataset_bytes
     assert manifest.dataset_sha256 == sha256(dataset_bytes).hexdigest()

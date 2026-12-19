@@ -62,6 +62,7 @@ async def _run(arguments: argparse.Namespace) -> int:
                 generator=OpenAIAnswerGenerator(client),
                 generation_model=OpenAIAnswerGenerator.model_id,
                 checkout=_ROOT,
+                retrieval_configuration=settings.retrieval_configuration,
             )
     finally:
         await database.dispose()

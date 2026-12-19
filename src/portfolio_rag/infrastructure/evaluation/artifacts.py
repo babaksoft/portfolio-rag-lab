@@ -3,11 +3,15 @@
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from portfolio_rag.application import AnswerExecution, IndexSpecification
+from portfolio_rag.application import (
+    AnswerExecution,
+    IndexSpecification,
+    RetrievalConfiguration,
+)
 
 _TOKENS_PER_MILLION = Decimal(1_000_000)
 
@@ -70,7 +74,10 @@ class RunManifest(BaseModel):
         index:
             Build specification, including pinned corpus and embedding settings.
         top_k:
-            Maximum number of candidates requested per case.
+            Retrieval cutoff used by the case records and recall scorer.
+        retrieval:
+            Effective answer ranking configuration. Required in version 2;
+            version 1 used vector search with the recorded top_k.
         pricing:
             Prices and model identities used for the case estimates.
         case_count:
@@ -81,7 +88,7 @@ class RunManifest(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = Field(
+    schema_version: Literal[1, 2] = Field(
         default=1, description="Artifact schema version."
     )
     state: Literal["running", "complete"] = Field(description="Run completion state.")
@@ -95,9 +102,32 @@ class RunManifest(BaseModel):
     index_id: str = Field(description="Selected complete index ID.")
     index: IndexSpecification = Field(description="Pinned build specification.")
     top_k: int = Field(description="Maximum number of retrieval candidates.")
+    retrieval: RetrievalConfiguration | None = Field(
+        default=None,
+        description="Effective ranking settings for version 2; absent in version 1.",
+    )
     pricing: Pricing = Field(description="Dated model rates in USD per million tokens.")
     case_count: int = Field(description="Number of cases expected in cases.jsonl.")
     execution_errors: int | None = Field(default=None, description="Final error count.")
+
+    @model_validator(mode="after")
+    def validate_retrieval_configuration(self) -> Self:
+        """Check retrieval metadata against the manifest version and cutoff.
+
+        Returns:
+            The validated manifest.
+
+        Raises:
+            ValueError:
+                The ranking configuration is missing, unexpected, or inconsistent.
+        """
+        if self.schema_version == 2 and self.retrieval is None:
+            raise ValueError("Version 2 run manifests require retrieval settings")
+        if self.retrieval is not None and (
+            self.schema_version != 2 or self.retrieval.top_k != self.top_k
+        ):
+            raise ValueError("Retrieval settings do not match the manifest")
+        return self
 
 
 class CaseRecord(BaseModel):
@@ -196,5 +226,8 @@ def write_manifest(directory: Path, manifest: RunManifest) -> None:
             Run state and its inputs.
     """
     pending = directory / "manifest.json.tmp"
-    pending.write_text(manifest.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    exclude = {"retrieval"} if manifest.schema_version == 1 else None
+    pending.write_text(
+        manifest.model_dump_json(indent=2, exclude=exclude) + "\n", encoding="utf-8"
+    )
     pending.replace(directory / "manifest.json")

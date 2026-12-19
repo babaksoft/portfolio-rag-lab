@@ -16,7 +16,6 @@ from portfolio_rag.application.answers import (
     GenerationAttempt,
 )
 from portfolio_rag.application.retrieval import (
-    DEFAULT_TOP_K,
     IndexSpecification,
     InvalidQueryEmbeddingError,
     RankedEvidence,
@@ -71,7 +70,7 @@ class AnswerMessageService:
             AnswerError:
                 The index is unavailable, a provider failed, or its answer is invalid.
         """
-        record = _AnswerExecutionRecorder(capture)
+        record = _AnswerExecutionRecorder(capture, self._retrieval.configuration.top_k)
         try:
             retrieval = await self._retrieve(
                 message, index_id, record if capture is not None else None
@@ -135,15 +134,20 @@ class AnswerMessageService:
 class _AnswerExecutionRecorder:
     """Collect timing and evidence for one answer service call."""
 
-    def __init__(self, capture: Callable[[AnswerExecution], None] | None) -> None:
+    def __init__(
+        self, capture: Callable[[AnswerExecution], None] | None, top_k: int
+    ) -> None:
         """Start recording an answer execution.
 
         Args:
             capture:
                 Optional callback receiving the execution at the end of the call.
+            top_k:
+                Configured retrieval cutoff for this answer.
         """
         self._started: float = perf_counter()
         self._callback: Callable[[AnswerExecution], None] | None = capture
+        self._top_k: int = top_k
         self._index: IndexSpecification | None = None
         self._query_input_tokens: int | None = None
         self._ranked_evidence: tuple[RankedEvidence, ...] | None = None
@@ -242,7 +246,7 @@ class _AnswerExecutionRecorder:
         self._callback(
             AnswerExecution(
                 index=self._index,
-                top_k=DEFAULT_TOP_K,
+                top_k=self._top_k,
                 ranked_evidence=self._ranked_evidence,
                 sent_evidence=self._sent_evidence(),
                 generation=self._generation,
