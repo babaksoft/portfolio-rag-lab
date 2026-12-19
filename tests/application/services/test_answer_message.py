@@ -18,6 +18,7 @@ from portfolio_rag.application import (
     ProposedClaim,
     QueryEmbedding,
     RankedEvidence,
+    RetrievalConfiguration,
     RetrievalResult,
 )
 from portfolio_rag.application.services import (
@@ -58,9 +59,10 @@ async def test_rejects_missing_or_unsent_citations(
     )
     ranked = RankedEvidence(chunk=excerpt, distance=0.1)
     retrieval = Mock(
+        configuration=RetrievalConfiguration(),
         execute=AsyncMock(
             return_value=RetrievalResult(index=index, evidence=(ranked, ranked))
-        )
+        ),
     )
     proposal = GeneratedAnswer(
         proposal=ProposedAnswer(

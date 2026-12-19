@@ -177,6 +177,14 @@ Use a migrated local database, an OpenAI key configured as for the index
 command, and the complete index ID returned by `retrieval_index.py build`.
 The index can be a candidate. Each case queries the supplied build ID.
 
+The API and benchmark read `PORTFOLIO_RAG_API_RETRIEVAL_STRATEGY` from the
+process environment or local `.env` at startup. Set it to `vector` to select
+the default exact cosine ranking with five results and ties by source ID and
+starting line. To reproduce a run, use its revision, retrieval settings, index
+ID, dataset, and pricing. To exercise that configuration in the API, activate
+the recorded build in the API's database and restart the API with the same
+strategy.
+
 ```bash
 release=data/portfolio/releases/ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d
 uv run --group serving python scripts/run_evaluation.py \
@@ -208,6 +216,10 @@ the corpus and the pricing matches the configured models. It writes three files.
 | `manifest.json` | Schema version, run timestamps and status, Git revision and dirty flag, dataset digest, index and retrieval settings, model IDs, pricing, and case counts. |
 | `evaluation.json` | Exact validated dataset bytes, including expected outcomes, evidence ranges, and required facts. |
 | `cases.jsonl` | One JSON record per case in dataset order. Includes ranked hits, the excerpts sent to generation, the returned answer and citations or a safe error code, timings in milliseconds, provider-reported usage, and estimated costs. |
+
+Version 2 manifests record the strategy and effective cutoff in `retrieval`.
+The saved-run tools also read version 1 manifests, which used vector search
+with the cutoff recorded in `top_k`.
 
 Costs are serialized as decimal strings in USD. Skipped calls cost zero.
 An attempted call whose usage or rate is unavailable has a null cost.

@@ -33,6 +33,9 @@ APPLICATION_CONTRACTS = (
     "portfolio_rag.application.IndexSpecification",
     "portfolio_rag.application.QueryEmbedding",
     "portfolio_rag.application.RankedEvidence",
+    "portfolio_rag.application.DEFAULT_RETRIEVAL_CONFIGURATION",
+    "portfolio_rag.application.RetrievalConfiguration",
+    "portfolio_rag.application.RetrievalStrategy",
 )
 HTTP_DOMAIN_TYPES = (
     "portfolio_rag.domain.identity",

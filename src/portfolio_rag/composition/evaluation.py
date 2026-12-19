@@ -6,9 +6,10 @@ from hashlib import sha256
 from pathlib import Path
 
 from portfolio_rag.application import (
-    DEFAULT_TOP_K,
+    DEFAULT_RETRIEVAL_CONFIGURATION,
     AnswerGenerator,
     Embedder,
+    RetrievalConfiguration,
     RetrievalRepository,
 )
 from portfolio_rag.application.services import (
@@ -41,6 +42,7 @@ async def run_local_evaluation(
     generator: AnswerGenerator,
     generation_model: str,
     checkout: Path,
+    retrieval_configuration: RetrievalConfiguration = DEFAULT_RETRIEVAL_CONFIGURATION,
 ) -> int:
     """Validate benchmark inputs, execute all cases, and save the run.
 
@@ -65,6 +67,8 @@ async def run_local_evaluation(
             Configured generation model ID.
         checkout:
             Source tree used to capture the running revision.
+        retrieval_configuration:
+            Effective ranking settings for every case.
 
     Returns:
         Number of cases ending in a classified execution error.
@@ -97,6 +101,7 @@ async def run_local_evaluation(
 
     revision, dirty = _checkout_state(checkout)
     manifest = RunManifest(
+        schema_version=2,
         state="running",
         started_at=datetime.now(UTC),
         revision=revision,
@@ -104,7 +109,8 @@ async def run_local_evaluation(
         dataset_sha256=sha256(dataset_bytes).hexdigest(),
         index_id=index_id,
         index=index,
-        top_k=DEFAULT_TOP_K,
+        top_k=retrieval_configuration.top_k,
+        retrieval=retrieval_configuration,
         pricing=pricing,
         case_count=len(dataset.cases),
     )
@@ -113,7 +119,12 @@ async def run_local_evaluation(
     write_manifest(output_dir, manifest)
 
     service = RunEvaluationService(
-        AnswerMessageService(RetrieveEvidenceService(repository, embedder), generator)
+        AnswerMessageService(
+            RetrieveEvidenceService(
+                repository, embedder, configuration=retrieval_configuration
+            ),
+            generator,
+        )
     )
     questions = {case.case_id: case.question for case in dataset.cases}
     errors = 0

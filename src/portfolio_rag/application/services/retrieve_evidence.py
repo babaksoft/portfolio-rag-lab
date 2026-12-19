@@ -3,14 +3,16 @@
 import logging
 from collections.abc import Callable
 from time import perf_counter
+from typing import assert_never
 
 from portfolio_rag import operation_span, record_span_outcome
 from portfolio_rag.application.retrieval import (
-    DEFAULT_TOP_K,
+    DEFAULT_RETRIEVAL_CONFIGURATION,
     MAX_TOP_K,
     Embedder,
     IndexSpecification,
     InvalidQueryEmbeddingError,
+    RetrievalConfiguration,
     RetrievalIndexUnavailableError,
     RetrievalRepository,
     RetrievalResult,
@@ -21,9 +23,20 @@ logger = logging.getLogger(__name__)
 
 
 class RetrieveEvidenceService:
-    """Use the same embedding model to query an active or candidate index."""
+    """Use the same embedding model to query an active or candidate index.
 
-    def __init__(self, repository: RetrievalRepository, embedder: Embedder) -> None:
+    Attributes:
+        configuration:
+            Ranking configuration used for ordinary answer requests.
+    """
+
+    def __init__(
+        self,
+        repository: RetrievalRepository,
+        embedder: Embedder,
+        *,
+        configuration: RetrievalConfiguration = DEFAULT_RETRIEVAL_CONFIGURATION,
+    ) -> None:
         """Bind the index store and query embedder.
 
         Args:
@@ -31,16 +44,19 @@ class RetrieveEvidenceService:
                 Store for complete retrieval builds.
             embedder:
                 Provider for query vectors.
+            configuration:
+                Ranking configuration for the answer path.
         """
         self._repository: RetrievalRepository = repository
         self._embedder: Embedder = embedder
+        self.configuration: RetrievalConfiguration = configuration
 
     async def execute(
         self,
         query: str,
         *,
         index_id: str | None = None,
-        top_k: int = DEFAULT_TOP_K,
+        top_k: int | None = None,
         on_index_selected: Callable[[IndexSpecification], None] | None = None,
         on_query_embedded: Callable[[int | None], None] | None = None,
     ) -> RetrievalResult:
@@ -52,7 +68,7 @@ class RetrieveEvidenceService:
             index_id:
                 Candidate to verify, or None to capture the active build.
             top_k:
-                Maximum number of chunks to return.
+                Optional cutoff override for direct index inspection.
             on_index_selected:
                 Optional callback receiving the index before embedding starts.
             on_query_embedded:
@@ -66,6 +82,7 @@ class RetrieveEvidenceService:
                 The request, selected index, or query embedding is invalid.
         """
         query = query.strip()
+        top_k = self.configuration.top_k if top_k is None else top_k
         if not query or not 1 <= top_k <= MAX_TOP_K:
             raise ValueError(f"Use a nonblank query and a top-k from 1 to {MAX_TOP_K}")
 
@@ -94,9 +111,14 @@ class RetrieveEvidenceService:
                     raise InvalidQueryEmbeddingError(
                         "The query vector is invalid"
                     ) from None
-                evidence = await self._repository.rank(
-                    index.index_id, embedding.vector, top_k
-                )
+                strategy = self.configuration.strategy
+                match strategy:
+                    case "vector":
+                        evidence = await self._repository.rank(
+                            index.index_id, embedding.vector, top_k
+                        )
+                    case _:
+                        assert_never(strategy)
                 outcome = "success" if evidence else "empty"
                 return RetrievalResult(index=index, evidence=evidence)
             finally:

@@ -188,11 +188,13 @@ def _report_summary(
     Returns:
         Markdown lines preceding the case details.
     """
+    strategy = run.manifest.retrieval.strategy if run.manifest.retrieval else "vector"
     lines = [
         "# Evaluation report",
         "",
         f"Index `{run.manifest.index_id}` · {scores.case_count} cases · "
-        f"{scores.execution_errors} execution errors",
+        f"{scores.execution_errors} execution errors · "
+        f"Retrieval `{strategy}` (top {run.manifest.top_k})",
         "",
         "| Metric | Mean | Cases |",
         "| --- | ---: | ---: |",

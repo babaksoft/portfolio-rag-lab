@@ -111,11 +111,14 @@ and reviews for the comparisons used in retain or drop decisions.
 Run from a clean checkout with local pgvector migrated and the pinned build
 present. [Build the index](../../../data/portfolio/README.md#build-verify-and-activate-a-retrieval-index)
 if required and confirm the returned ID. Each rerun needs a fresh output path.
+The [benchmark instructions](../../../data/portfolio/README.md#run-the-evaluation-benchmark)
+describe how to select the same configuration for the API.
 
 ```bash
 release=data/portfolio/releases/ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d
 index=1090195faf6915729f227b41ad09b76411a1417c369675b3ac4164524076a84e
 run=/tmp/phase3-vector-regression-01
+PORTFOLIO_RAG_API_RETRIEVAL_STRATEGY=vector \
 uv run --locked --group serving python scripts/run_evaluation.py \
   --corpus "$release/corpus" --dataset "$release/evaluation.json" \
   --index-id "$index" --pricing data/portfolio/pricing/2026-12-11.json \

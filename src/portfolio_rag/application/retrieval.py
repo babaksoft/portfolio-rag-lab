@@ -10,8 +10,33 @@ from pydantic import BaseModel, ConfigDict, Field
 from portfolio_rag.validation import SHA256_HEX_PATTERN
 
 EMBEDDING_DIMENSIONS: Final = 1536
-DEFAULT_TOP_K = 5
+DEFAULT_TOP_K: Final = 5
 MAX_TOP_K = 100
+
+type RetrievalStrategy = Literal["vector"]
+
+
+class RetrievalConfiguration(BaseModel):
+    """Define the ranking behavior for the normal answer path.
+
+    Attributes:
+        strategy:
+            Exact cosine vector search with ties by source ID and starting line.
+        top_k:
+            Fixed maximum number of ranked excerpts for an answer.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    strategy: RetrievalStrategy = Field(
+        default="vector", description="Ranking strategy selected at process startup."
+    )
+    top_k: Literal[5] = Field(
+        default=DEFAULT_TOP_K, description="Maximum number of ranked answer excerpts."
+    )
+
+
+DEFAULT_RETRIEVAL_CONFIGURATION: Final = RetrievalConfiguration()
 
 
 class RetrievalIndexUnavailableError(ValueError):

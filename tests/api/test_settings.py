@@ -7,6 +7,26 @@ from portfolio_rag.api import ApiSettings
 from portfolio_rag.composition import resolve_database_url
 
 
+def test_retrieval_strategy_is_validated_at_startup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Resolve the vector baseline and reject unsupported ranking strategies.
+
+    Args:
+        monkeypatch:
+            Fixture that restores the process environment.
+    """
+    monkeypatch.setenv("PORTFOLIO_RAG_API_RETRIEVAL_STRATEGY", "vector")
+    assert ApiSettings().retrieval_configuration.model_dump() == {
+        "strategy": "vector",
+        "top_k": 5,
+    }
+
+    monkeypatch.setenv("PORTFOLIO_RAG_API_RETRIEVAL_STRATEGY", "unknown")
+    with pytest.raises(ValidationError, match="retrieval_strategy"):
+        ApiSettings()
+
+
 def test_database_url_override_takes_precedence() -> None:
     """Verify that a complete database URL overrides component settings."""
     settings = ApiSettings(
