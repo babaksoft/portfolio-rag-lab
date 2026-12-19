@@ -46,9 +46,11 @@ retrieved evidence and citations. The system should keep conversation identity,
 message history, retrieval traces, and cited evidence explicit rather than
 hiding them in an unstructured prompt.
 
-Multi-turn behavior must eventually be evaluated with conversation-level cases,
-including reference resolution, topic changes, follow-up retrieval, citation
-continuity, context limits, and recovery from an incorrect assumption.
+Introduce multi-turn chat on the deterministic path at the start of
+[Phase 4](PLAN.md#phase-4--bounded-agentic-retrieval), then evaluate both
+retrieval modes on the same conversations. Cover reference resolution, topic
+changes, follow-up retrieval, citation continuity, context limits, and
+recovery from an incorrect assumption.
 
 ## Retrieval progression
 
@@ -98,13 +100,18 @@ changes cannot explain a difference in scores. The deployed assistant can serve
 newer reviewed releases while earlier comparisons remain reproducible. Measure
 retrieval configurations on these criteria.
 
-- retrieval quality, including recall@K, MRR, and nDCG;
+- retrieval quality, including recall@K, MRR, and nDCG, and expected evidence
+  coverage in the excerpts sent to generation;
 - answer correctness and required-fact coverage;
 - faithfulness and citation precision/recall;
 - abstention and routing accuracy;
 - tool selection and argument accuracy where applicable;
 - model calls, searches, tokens, latency, and estimated cost;
 - timeout, loop, tool, retrieval, and generation failure rates.
+
+The [master plan](PLAN.md#phase-3--enhanced-deterministic-rag) adds these
+measures as the experiments call for them, starting with ranking and
+evidence selection, then conversations, agent behavior, and routing.
 
 ## Corpus freshness and provenance
 
@@ -144,7 +151,11 @@ justify it.
 
 ## Engineering principles
 
-- Build live vertical slices: learn, select, implement, evaluate, and deploy.
+- Build and evaluate vertical slices with reproducible local checks. Phases 3
+  and 4 each require one infrastructure review and a best-effort attempt to
+  add minimal support for delivered features. Complete and verify the cloud
+  deployment in the closing slices of Phase 5. See the
+  [master plan](PLAN.md#delivery-model).
 - Keep domain and retrieval logic independent of UI and orchestration
   frameworks.
 - Prefer explicit application-owned interfaces over framework-shaped domain

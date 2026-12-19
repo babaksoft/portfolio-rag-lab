@@ -14,6 +14,19 @@ lines, or changes containing more than one major design decision, should prompt
 an explicit split review. Generated files and mechanical changes are evaluated
 separately from conceptual complexity.
 
+Phase 0 established and verified the AWS/Terraform deployment skeleton.
+For ongoing development through the end of Phase 4, local checks and
+reproducible evaluation are sufficient for phase completion. Live deployments
+and verification may provide additional evidence when practical. The closing
+slices of Phase 5 must complete and verify the final cloud deployment. See
+[ADR-0009](docs/adr/0009-defer-required-cloud-verification-to-phase-5.md).
+
+Phases 3 and 4 must each include exactly one infrastructure review slice.
+Review the features delivered in that phase against the existing AWS/Terraform
+setup. Add the minimum supporting infrastructure where practical and validate
+changes locally. Record the checks performed, remaining gaps, and verification
+to carry into Phase 5. The review is required and implementation is best effort.
+
 ## Corpus delivery and refresh
 
 The initial showcase release supports the first end-to-end baseline. Continue
@@ -53,19 +66,19 @@ initially be a placeholder.
 
 Define the portfolio corpus and ingestion contract, build deterministic
 indexing and vector retrieval, generate evidence-backed answers, display
-citations, and deploy the first useful public assistant.
+citations, and prepare the baseline for cloud delivery.
 
 The [stage plan](docs/stages/02-phase-1-deterministic-baseline-rag/PLAN.md)
 uses the accepted [baseline stack](docs/adr/0005-use-llamaindex-for-baseline-rag.md)
 and [telemetry approach](docs/adr/0006-instrument-rag-and-monitor-application-health.md).
 Start curating evaluation cases and instrument retrieval and generation as they
 land. Target live tracing and a minimum monitoring dashboard before public RAG
-availability.
+availability. Carry pending live verification into Phase 5.
 
-Use Slice 3 to prove repeatable ingestion and failed-rebuild recovery. During
-live verification in Slice 6, exercise an operator-triggered refresh to a second
-reviewed corpus version. Verify evidence from the new index, confirm which
-version is serving, and restore the previous index to exercise rollback.
+Use Slice 3 to prove repeatable ingestion and failed-rebuild recovery. Carry
+the planned live corpus refresh and rollback exercise into Phase 5. On a
+second reviewed corpus version, verify evidence from the new index, confirm
+which version is serving, and restore the previous index to exercise rollback.
 
 **Goal:** establish a simple, reproducible baseline suitable for comparison.
 
@@ -88,19 +101,52 @@ on the dataset started in Phase 1 with the accepted
 
 ## Phase 3 — Enhanced deterministic RAG
 
-Add deterministic improvements one at a time, such as hybrid retrieval,
-metadata filters, query rewriting, reranking, deduplication, evidence thresholds,
-and abstention. Retain only improvements that earn their complexity in
-evaluation.
+Keep the answer path single-turn for a controlled comparison. Test hybrid
+retrieval and project-aware filtering independently. Use observed failures to
+choose one further experiment among query rewriting, reranking, and
+deduplication. Evaluate a pre-generation evidence sufficiency check separately
+to measure the tradeoff between skipped generation calls and false
+abstentions. Retain only improvements that earn their complexity.
+
+Keep the 14 Phase 2 cases as a regression suite and add versioned diagnostic
+cases where the baseline has little room to improve. Measure how early useful
+evidence ranks with MRR and use nDCG where relevance has been graded. Measure
+expected evidence coverage in the excerpts sent to generation and check
+whether cited passages support the claims they accompany.
+
+Hand Phase 4 a reproducible deterministic configuration and documented
+remaining failure modes. The original vector baseline is a valid comparator.
+Use cases that need decomposition or an adaptive second search to motivate the
+agent experiments. Record omissions that persist with adequate evidence as
+generation omissions.
+
+Follow the [Phase 3 slice plan](docs/stages/04-phase-3-enhanced-deterministic-rag/PLAN.md)
+and finish with the required infrastructure review.
 
 **Goal:** determine how far predictable retrieval can go before agentic control
 is justified.
 
 ## Phase 4 — Bounded agentic retrieval
 
+Deliver multi-turn chat first on the deterministic path. Give each
+conversation a stable identity, an ordered message history, and bounded
+context for resolving references and intent. Retrieve fresh evidence for each
+factual turn and cite evidence selected for that turn. Evaluate reference
+resolution, topic changes, cross-project follow-ups, citation continuity,
+context limits, and recovery from an incorrect assumption. Score grounding
+and conversation behavior per turn and report how many conversations meet
+their expectations end to end.
+
 Run a small external orchestration-framework spike, record the framework
 decision, and implement one read-only agent with a constrained retrieval
 toolset, strict budgets, full traces, and deterministic termination.
+Evaluate it on the same conversations and corpus as the deterministic path
+to measure the contribution of agentic retrieval. Score tool choice and
+arguments where cases define expected behavior, and report retries, budget
+exhaustion, and termination.
+
+Include one infrastructure review slice after the agent implementation and
+evaluation, following the [delivery model](#delivery-model).
 
 **Goal:** measure agentic retrieval where decomposition or adaptive retries may
 provide real value.
@@ -109,14 +155,31 @@ provide real value.
 
 Compare all supported configurations, introduce a router that selects the least
 complex adequate path, harden failure behavior and operations, and publish the
-measured tradeoffs.
-
-Use repeated refreshes in the cloud deployment to measure the time from source
-change to activation, rebuild duration and cost, and recovery behavior. Use those
-results to set freshness targets and decide which refresh steps need automation.
+measured tradeoffs. Harden the multi-turn experience and evaluate route
+selection alongside answer quality, latency, cost, and failure rates by
+route. Review when a cheaper route failed to answer adequately and when an
+agent was called on cases deterministic retrieval could answer.
 
 Non-retrieval routes are limited to clarification, rejection, and capability
 explanation. Factual portfolio claims always require evidence.
+
+Reserve the closing slices for cloud deployment and verification.
+
+1. Complete the AWS/Terraform and operational work carried forward from the
+   earlier phases. Follow the [production lifecycle runbook](docs/production-lifecycle-runbook.md)
+   and approved production workflow to apply migrations, prepare and activate
+   the reviewed index, deploy the selected configuration, and confirm runtime
+   health and telemetry.
+2. Verify the deployed assistant with authenticated reviewer smoke checks,
+   including session recovery, cited answers, multi-turn follow-ups, abstention,
+   and safe failure.
+   Verify traces, metrics, and alerts, and exercise deployment rollback and
+   corpus/index recovery. Use the [operational readiness runbook](docs/operational-readiness-runbook.md)
+   for live failure drills. Use repeated cloud refreshes to measure the time
+   from source change to activation, rebuild duration and cost, and recovery.
+   Use those results to set freshness targets and decide which steps need
+   automation. Record the deployed versions and live verification evidence
+   before closing Phase 5.
 
 **Goal:** operate a credible public system and communicate defensible
 engineering conclusions.

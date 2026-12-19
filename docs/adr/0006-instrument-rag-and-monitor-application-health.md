@@ -3,6 +3,9 @@
 - **Status:** Accepted
 - **Date:** 2026-11-27
 
+[ADR-0009](0009-defer-required-cloud-verification-to-phase-5.md) sets the
+delivery timing for live verification.
+
 ## Context
 
 Phase 0 has correlated JSON logs and CloudWatch infrastructure alarms. Phase 1

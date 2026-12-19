@@ -16,6 +16,7 @@ stage records.
 | [0006](0006-instrument-rag-and-monitor-application-health.md) | Instrument RAG and monitor application health | Accepted | 2026-11-27 |
 | [0007](0007-own-rag-evaluation-and-score-with-ragas.md) | Own RAG evaluation and score with Ragas | Accepted | 2026-11-27 |
 | [0008](0008-serve-bounded-cited-baseline-answers.md) | Serve bounded, cited baseline answers | Accepted | 2026-12-01 |
+| [0009](0009-defer-required-cloud-verification-to-phase-5.md) | Defer required cloud verification to Phase 5 | Accepted | 2026-12-19 |
 
 ## Convention
 

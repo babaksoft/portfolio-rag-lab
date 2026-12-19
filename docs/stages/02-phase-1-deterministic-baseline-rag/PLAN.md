@@ -1,10 +1,11 @@
 # Phase 1 — Deterministic Baseline RAG
 
-**Status** — In progress
+**Status** — Baseline delivered locally. Remaining live verification moves to
+Phase 5 under [ADR-0009](../../adr/0009-defer-required-cloud-verification-to-phase-5.md).
 
 ## Outcome
 
-Deploy a useful portfolio assistant that answers from a versioned corpus,
+Deliver a useful portfolio assistant that answers from a versioned corpus,
 links claims to retrieved evidence, and abstains when the evidence is
 insufficient. The baseline uses a fixed retrieval path and configuration so
 later approaches can be compared under the same conditions.
@@ -184,8 +185,12 @@ and the live hosting decision.
 
 ## Slice 6 — Deploy and verify the baseline
 
+**Status** — Partial reviewer pilot completed. Carry the remaining live work
+into the [closing Phase 5 slices](../../../PLAN.md#phase-5--comparative-routing-and-production-hardening).
+See the [pilot results and open issues](IMPLEMENTATION.md#slice-6--live-database-and-index-preparation).
+
 **Outcome** — The deployed assistant serves the reviewed corpus, with an
-operational baseline ready for Phase 2 measurement.
+operational baseline that can be verified in the cloud.
 
 **Scope and artifacts** — Define how to load the reviewed corpus and rebuild or
 restore the known-good index after a cold reconstruction. Verify model access,
@@ -204,11 +209,12 @@ configuration, safe traces, and collected metrics under representative requests.
 Check that the previous healthy revision remains compatible with the migration
 and index choices. Record the observed baseline and any deviations.
 
-**Documentation** — Update the relevant deployment and recovery procedures,
-and record live evidence and Phase 2 follow-ups in the implementation record.
+**Documentation** — Update the relevant deployment and recovery procedures
+and record live verification evidence.
 
 ## Stage completion
 
-An end-to-end deployed baseline can be reproduced from a known corpus and
-configuration. Cited answers and abstentions are verified, minimum live traces
-and metrics are available, and the versioned dataset is ready for Phase 2.
+An end-to-end baseline can be reproduced locally from a known corpus and
+configuration. Local verification covers cited answers, abstentions, traces,
+and metrics. The versioned dataset is ready for Phase 2. The remaining live
+checks from Slice 6 are tracked for Phase 5.
