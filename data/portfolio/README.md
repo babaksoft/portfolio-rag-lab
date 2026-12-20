@@ -48,13 +48,25 @@ uv run python scripts/validate_corpus.py data/portfolio/seed-v1/corpus data/port
 The command checks artifact integrity and that every expected citation resolves
 in the pinned corpus. Review source eligibility and factual support separately.
 
+## Expanded showcase release
+
+The [expanded corpus](releases/b970c4c8252e76d8df74770bac93b52c379a2f46b7a2bbf6b30673f53bb93cda/corpus/manifest.json)
+covers 21 summary units across five projects. Its [evaluation dataset](releases/b970c4c8252e76d8df74770bac93b52c379a2f46b7a2bbf6b30673f53bb93cda/evaluation.json)
+contains 23 answerable cases and four abstention cases.
+
+Use the [v2 source selection](showcase-sources-v2.json) with `--selection`
+when preparing a refresh. The [run record](releases/b970c4c8252e76d8df74770bac93b52c379a2f46b7a2bbf6b30673f53bb93cda/run.json)
+records the inputs to the original generation run. The published Markdown
+includes reviewed edits and carries forward both previously approved Chat
+Buddy documents byte for byte.
+
 ## Generate and review the showcase corpus
 
-[The source selection](showcase-sources.json) lists the four summary units, full
-commit IDs, public origins, and exact input paths. Keep the three repositories
-as sibling checkouts or pass `--repositories` with their common parent. The
-command reads committed files from the pinned Git trees. Review those files
-for publication eligibility before sending them to OpenAI.
+[The initial source selection](showcase-sources.json) lists four summary units
+with full commit IDs, public origins, and exact input paths. Keep the three
+repositories as sibling checkouts or pass `--repositories` with their common
+parent. The command reads committed files from the pinned Git trees. Review
+those files for publication eligibility before sending them to OpenAI.
 
 ```bash
 uv run --group corpus python scripts/generate_corpus.py inspect

@@ -1,0 +1,403 @@
+{
+  "settings": {
+    "model": "gpt-6.2-sol",
+    "reasoning": "medium",
+    "max_output_tokens": 8000,
+    "prompt_revision": "portfolio-summary-v2"
+  },
+  "corpus_version": "b970c4c8252e76d8df74770bac93b52c379a2f46b7a2bbf6b30673f53bb93cda",
+  "units": [
+    {
+      "selection": {
+        "source_id": "diabetes-prediction-overview",
+        "repository": "diabetes-prediction",
+        "commit": "d76df5d88d7a033701e32c63dde31204eec9c062",
+        "origin_url": "https://github.com/babaksoft/diabetes-prediction/tree/d76df5d88d7a033701e32c63dde31204eec9c062",
+        "title": "Diabetes Prediction",
+        "focus": "Introduce the end-to-end binary classification and screening demonstration, its tabular dataset, and the two operating policies served by one trained model. Summarize the path from prepared data to reproducible training and local inference. Present the results as project benchmark results.",
+        "files": [
+          "README.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 2506,
+      "output_tokens": 345
+    },
+    {
+      "selection": {
+        "source_id": "diabetes-prediction-data-and-reproducibility",
+        "repository": "diabetes-prediction",
+        "commit": "d76df5d88d7a033701e32c63dde31204eec9c062",
+        "origin_url": "https://github.com/babaksoft/diabetes-prediction/tree/d76df5d88d7a033701e32c63dde31204eec9c062",
+        "title": "Diabetes Prediction Data Quality and Reproducibility",
+        "focus": "Explain how duplicates and conflicting labels were removed, how train, validation, and test splits were used, and why exploratory analysis was limited to the training set. Describe how DVC versions the prepared data and MLflow records dataset and experiment provenance.",
+        "files": [
+          "README.md",
+          "src/diabetes_prediction/data/prepared.dvc"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 2570,
+      "output_tokens": 348
+    },
+    {
+      "selection": {
+        "source_id": "diabetes-prediction-operating-thresholds",
+        "repository": "diabetes-prediction",
+        "commit": "d76df5d88d7a033701e32c63dde31204eec9c062",
+        "origin_url": "https://github.com/babaksoft/diabetes-prediction/tree/d76df5d88d7a033701e32c63dde31204eec9c062",
+        "title": "Diabetes Prediction Model Selection and Operating Thresholds",
+        "focus": "Explain the Gaussian Naive Bayes baseline, PR-AUC tuning, and the selection of HistGradientBoosting. Keep the triage recall and precision criteria and balanced F1 criterion explicit. Distinguish the two validation-selected thresholds and validation metrics from the final held-out test results.",
+        "files": [
+          "README.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 2512,
+      "output_tokens": 425
+    },
+    {
+      "selection": {
+        "source_id": "diabetes-prediction-local-inference-and-explainability",
+        "repository": "diabetes-prediction",
+        "commit": "d76df5d88d7a033701e32c63dde31204eec9c062",
+        "origin_url": "https://github.com/babaksoft/diabetes-prediction/tree/d76df5d88d7a033701e32c63dde31204eec9c062",
+        "title": "Diabetes Prediction Local Inference and Explainability",
+        "focus": "Describe FastAPI inference and Streamlit in Docker Compose, how the API selects an operating mode, and how the frozen MLflow model artifact is served. Explain the scope of SHAP on the transformed features and why changing the decision threshold leaves the probability explanation unchanged.",
+        "files": [
+          "README.md",
+          "docker-compose.yml"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 2753,
+      "output_tokens": 210
+    },
+    {
+      "selection": {
+        "source_id": "diabetes-prediction-sagemaker-script-mode",
+        "repository": "diabetes-prediction",
+        "commit": "d76df5d88d7a033701e32c63dde31204eec9c062",
+        "origin_url": "https://github.com/babaksoft/diabetes-prediction/tree/d76df5d88d7a033701e32c63dde31204eec9c062",
+        "title": "Diabetes Prediction SageMaker Script Mode",
+        "focus": "Describe the checked-in SageMaker training, evaluation, and inference stages. Preserve the exact entry points sm_train.py, sm_evaluate.py, and sm_inference.py and explain how thresholds.json connects the trained model to triage and balanced endpoint predictions. Limit cloud status claims to what these sources establish.",
+        "files": [
+          "src/diabetes_prediction/aws/train.py",
+          "src/diabetes_prediction/aws/sm_train.py",
+          "src/diabetes_prediction/aws/evaluate.py",
+          "src/diabetes_prediction/aws/sm_evaluate.py",
+          "src/diabetes_prediction/aws/deploy.py",
+          "src/diabetes_prediction/aws/sm_inference.py"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 4861,
+      "output_tokens": 530
+    },
+    {
+      "selection": {
+        "source_id": "celebrity-faces-overview",
+        "repository": "celebrity-faces",
+        "commit": "7b07388a5a9da2815765636428d16e15f6fb2ee1",
+        "origin_url": "https://github.com/babaksoft/celebrity-faces/tree/7b07388a5a9da2815765636428d16e15f6fb2ee1",
+        "title": "Celebrity Faces",
+        "focus": "Introduce the 10-class image classification study, the small dataset of unconstrained photos, and the progression from scratch CNN experiments to the decision to pursue transfer learning. Identify DVC for data versioning and MLflow for tracking experiments.",
+        "files": [
+          "README.md",
+          "EXPERIMENTS.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 1594,
+      "output_tokens": 195
+    },
+    {
+      "selection": {
+        "source_id": "celebrity-faces-scratch-cnn-and-optimizers",
+        "repository": "celebrity-faces",
+        "commit": "7b07388a5a9da2815765636428d16e15f6fb2ee1",
+        "origin_url": "https://github.com/babaksoft/celebrity-faces/tree/7b07388a5a9da2815765636428d16e15f6fb2ee1",
+        "title": "Celebrity Faces Scratch CNN and Optimizer Comparison",
+        "focus": "Describe the 32 to 64 to global average pooling to dense baseline and why unstable validation mattered. Compare Adam, RMSprop, and SGD with momentum using the recorded observations about convergence and validation. Explain what changing the optimizer could improve.",
+        "files": [
+          "EXPERIMENTS.md",
+          "src/celebrity_faces/mlflow/experiment1.py",
+          "src/celebrity_faces/mlflow/experiment2.py"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 1985,
+      "output_tokens": 269
+    },
+    {
+      "selection": {
+        "source_id": "celebrity-faces-regularization-and-augmentation",
+        "repository": "celebrity-faces",
+        "commit": "7b07388a5a9da2815765636428d16e15f6fb2ee1",
+        "origin_url": "https://github.com/babaksoft/celebrity-faces/tree/7b07388a5a9da2815765636428d16e15f6fb2ee1",
+        "title": "Celebrity Faces Regularization and Augmentation",
+        "focus": "Explain the separate and combined effects of dropout and stronger augmentation on overfitting, training difficulty, and generalization. Keep the qualitative observations scoped to Experiment 3.",
+        "files": [
+          "EXPERIMENTS.md",
+          "src/celebrity_faces/mlflow/experiment3.py"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 1573,
+      "output_tokens": 200
+    },
+    {
+      "selection": {
+        "source_id": "celebrity-faces-framework-comparison",
+        "repository": "celebrity-faces",
+        "commit": "7b07388a5a9da2815765636428d16e15f6fb2ee1",
+        "origin_url": "https://github.com/babaksoft/celebrity-faces/tree/7b07388a5a9da2815765636428d16e15f6fb2ee1",
+        "title": "Celebrity Faces Framework Comparison and Transfer Learning Decision",
+        "focus": "Explain how Experiment 4 ported the best TensorFlow configuration to PyTorch and PyTorch Lightning, what the comparable learning curves showed, and why the limits of scratch feature learning motivated trying pretrained ImageNet feature extractors. Describe transfer learning as the next experiment.",
+        "files": [
+          "README.md",
+          "EXPERIMENTS.md",
+          "src/celebrity_faces/mlflow/experiment4.py"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 2406,
+      "output_tokens": 271
+    },
+    {
+      "selection": {
+        "source_id": "chat-buddy-chat",
+        "repository": "chat-buddy",
+        "commit": "b2c9e91ab8563c28b79e9c4b786ed8b2a58bafe6",
+        "origin_url": "https://github.com/babaksoft/chat-buddy/tree/b2c9e91ab8563c28b79e9c4b786ed8b2a58bafe6/src/chat_buddy/chat",
+        "title": "Chat Buddy Chat",
+        "focus": "Explain Chat's context budget, what a rolling summary preserves, how extracted memory is managed and reused, and how Chat is isolated from Characters.",
+        "files": [
+          "README.md",
+          "docs/decisions/013-separate-chat-and-characters-areas.md",
+          "docs/decisions/017-chat-context-budgeting.md",
+          "docs/decisions/018-chat-rolling-summaries.md",
+          "docs/decisions/019-chat-memory-lifecycle.md",
+          "src/chat_buddy/chat/application/context_builder.py",
+          "src/chat_buddy/chat/application/service/rolling_summary_service.py",
+          "src/chat_buddy/chat/application/service/memory_extraction_service.py",
+          "src/chat_buddy/chat/application/service/memory_management_service.py"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 17187,
+      "output_tokens": 651
+    },
+    {
+      "selection": {
+        "source_id": "chat-buddy-characters",
+        "repository": "chat-buddy",
+        "commit": "b2c9e91ab8563c28b79e9c4b786ed8b2a58bafe6",
+        "origin_url": "https://github.com/babaksoft/chat-buddy/tree/b2c9e91ab8563c28b79e9c4b786ed8b2a58bafe6/src/chat_buddy/characters",
+        "title": "Chat Buddy Characters",
+        "focus": "Explain Ongoing, Storyline, and Timeline and trace evolution after a completed, selected turn across files: strategy proposal, application validation, the persisted event, and replay. Explain what may change and how a user can review evidence. Keep general Chat out of scope.",
+        "files": [
+          "README.md",
+          "docs/decisions/010-relationship-evolution.md",
+          "docs/decisions/013-separate-chat-and-characters-areas.md",
+          "docs/decisions/035-use-replayable-evolution-events.md",
+          "docs/decisions/036-version-evolution-experiments.md",
+          "src/chat_buddy/characters/application/baseline_evolution_strategy.py",
+          "src/chat_buddy/characters/application/evolution.py",
+          "src/chat_buddy/characters/application/evolution_effect_service.py",
+          "src/chat_buddy/characters/application/evolution_projection_service.py",
+          "src/chat_buddy/characters/application/evolution_inspection_service.py",
+          "src/chat_buddy/characters/infrastructure/db/repositories/evolution_repository.py"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 36005,
+      "output_tokens": 865
+    },
+    {
+      "selection": {
+        "source_id": "support-desk-overview",
+        "repository": "support-desk",
+        "commit": "523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+        "origin_url": "https://github.com/babaksoft/support-desk/tree/523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+        "title": "Support Desk",
+        "focus": "Introduce the fictional Boardlight support application, the Streamlit and FastAPI operator flow, and the OpenAI Agents SDK reference lookup. Explain unreviewed guidance, versioned evidence, and saved draft reopening. Keep account investigation, case workflows, and knowledge improvements scoped to their documented status.",
+        "files": [
+          "README.md",
+          "docs/product/boardlight/README.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 5698,
+      "output_tokens": 247
+    },
+    {
+      "selection": {
+        "source_id": "support-desk-answer-path-and-persistence",
+        "repository": "support-desk",
+        "commit": "523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+        "origin_url": "https://github.com/babaksoft/support-desk/tree/523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+        "title": "Support Desk Reference Lookup and Saved Drafts",
+        "focus": "Describe how lookup_references supplies packaged Boardlight evidence, how the application checks citations or returns an evidence gap, and how PostgreSQL records generation attempts. Explain owner-scoped draft reopening, idempotent submissions, and explicit retry linkage.",
+        "files": [
+          "README.md",
+          "DESIGN.md",
+          "docs/decisions/0005-persist-generation-attempts-around-model-calls.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 7864,
+      "output_tokens": 457
+    },
+    {
+      "selection": {
+        "source_id": "support-desk-evaluation",
+        "repository": "support-desk",
+        "commit": "523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+        "origin_url": "https://github.com/babaksoft/support-desk/tree/523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+        "title": "Support Desk Boardlight Evaluation Baseline",
+        "focus": "Explain the 12-case Boardlight baseline, repeatable fixture replay, the schema, citation, status, and tool checks, Ragas faithfulness, and human rubric review. Include the observed clarification failures and the Free-plan claim where human review and the judge disagreed.",
+        "files": [
+          "docs/learning/slice-1.8.md",
+          "docs/plans/stage-01-report.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 13293,
+      "output_tokens": 498
+    },
+    {
+      "selection": {
+        "source_id": "support-desk-observability",
+        "repository": "support-desk",
+        "commit": "523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+        "origin_url": "https://github.com/babaksoft/support-desk/tree/523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+        "title": "Support Desk Phoenix Traces and Operational Metrics",
+        "focus": "Explain the Phoenix spans for question handling, the agent run, and the reference tool call. Describe what Prometheus scrapes and what the Support Desk Operations Grafana dashboard shows for requests, latency, failures, usage, and estimated cost. Include the documented telemetry exclusions.",
+        "files": [
+          "README.md",
+          "DESIGN.md",
+          "docs/plans/stage-01-report.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 17337,
+      "output_tokens": 530
+    },
+    {
+      "selection": {
+        "source_id": "support-desk-aws-delivery-and-authentication",
+        "repository": "support-desk",
+        "commit": "523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+        "origin_url": "https://github.com/babaksoft/support-desk/tree/523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+        "title": "Support Desk AWS Delivery and Operator Authentication",
+        "focus": "Explain Google-federated Cognito, Streamlit-owned sign-in, and FastAPI authorization for the operators group. Distinguish the historical live CloudFront VPC-origin rollout, rollback, and teardown from the current public HTTPS ALB design in ADR 0006. State private RDS verification status from the implementation record.",
+        "files": [
+          "README.md",
+          "PLAN.md",
+          "docs/plans/stage-01-report.md",
+          "docs/decisions/0002-use-cognito-with-google-for-operator-access.md",
+          "docs/decisions/0003-use-a-cloudfront-vpc-origin-for-domain-free-https.md",
+          "docs/decisions/0006-serve-the-application-through-a-public-https-load-balancer.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 18479,
+      "output_tokens": 539
+    },
+    {
+      "selection": {
+        "source_id": "portfolio-rag-lab-overview",
+        "repository": "portfolio-rag-lab",
+        "commit": "2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+        "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+        "title": "Portfolio Retrieval Lab",
+        "focus": "Explain the portfolio assistant and the measured progression from deterministic to bounded agentic retrieval. Describe the currently implemented single-turn cited answer path through Streamlit, FastAPI, and PostgreSQL with pgvector, and the reproducible local evaluation foundation. Ground status in the implementation through Phase 3 Slice 2.",
+        "files": [
+          "README.md",
+          "VISION.md",
+          "PLAN.md",
+          "docs/stages/04-phase-3-enhanced-deterministic-rag/IMPLEMENTATION.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 7856,
+      "output_tokens": 530
+    },
+    {
+      "selection": {
+        "source_id": "portfolio-rag-lab-answer-path-and-index-builds",
+        "repository": "portfolio-rag-lab",
+        "commit": "2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+        "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+        "title": "Portfolio Retrieval Lab Vector Search and Cited Answers",
+        "focus": "Trace an approved versioned corpus through LlamaIndex heading chunks, embeddings, immutable PostgreSQL builds, candidate verification, and explicit activation. Explain exact cosine top five, source and line tie-breaking, generation from bounded excerpts, citation resolution against sent evidence, and abstention.",
+        "files": [
+          "data/portfolio/README.md",
+          "docs/stages/02-phase-1-deterministic-baseline-rag/IMPLEMENTATION.md",
+          "docs/adr/0008-serve-bounded-cited-baseline-answers.md",
+          "src/portfolio_rag/infrastructure/db/repositories/retrieval.py"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 9632,
+      "output_tokens": 552
+    },
+    {
+      "selection": {
+        "source_id": "portfolio-rag-lab-evaluation",
+        "repository": "portfolio-rag-lab",
+        "commit": "2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+        "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+        "title": "Portfolio Retrieval Lab Benchmark and Reproducible Retrieval",
+        "focus": "Explain the pinned 14-case portfolio benchmark, saved manifests and case evidence, recall and citation checks, Ragas Faithfulness, and required-fact review. Distinguish ranked evidence, excerpts sent to generation, and generation omissions with support present. Describe the shared API and benchmark retrieval configuration delivered in Phase 3 Slice 2.",
+        "files": [
+          "docs/stages/03-phase-2-evaluation-foundation/IMPLEMENTATION.md",
+          "docs/stages/04-phase-3-enhanced-deterministic-rag/COMPARISON-PROTOCOL.md",
+          "docs/stages/04-phase-3-enhanced-deterministic-rag/IMPLEMENTATION.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 7166,
+      "output_tokens": 829
+    },
+    {
+      "selection": {
+        "source_id": "portfolio-rag-lab-observability",
+        "repository": "portfolio-rag-lab",
+        "commit": "2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+        "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+        "title": "Portfolio Retrieval Lab Phoenix Traces and Service Metrics",
+        "focus": "Explain how Phoenix links the UI and API across retrieval and generation, including trace and correlation IDs and the controlled timeout check. Describe what Prometheus scrapes, what Grafana displays, and which user and provider data the telemetry excludes.",
+        "files": [
+          "README.md",
+          "docs/adr/0006-instrument-rag-and-monitor-application-health.md",
+          "docs/stages/02-phase-1-deterministic-baseline-rag/IMPLEMENTATION.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 6376,
+      "output_tokens": 380
+    },
+    {
+      "selection": {
+        "source_id": "portfolio-rag-lab-aws-delivery-and-authentication",
+        "repository": "portfolio-rag-lab",
+        "commit": "2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+        "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+        "title": "Portfolio Retrieval Lab AWS Delivery and Reviewer Authentication",
+        "focus": "Describe Terraform-managed AWS delivery and the co-located ECS UI and API. Explain Google federation, ALB-managed browser authentication, FastAPI verification of both ALB and Cognito credentials, subject matching, and reviewers group authorization. Separate the verified walking skeleton and Phase 1 pilot from final Phase 5 cloud verification.",
+        "files": [
+          "README.md",
+          "docs/adr/0003-co-locate-ui-and-api-in-one-ecs-task.md",
+          "docs/adr/0004-verify-alb-and-cognito-credentials-in-api.md",
+          "docs/adr/0009-defer-required-cloud-verification-to-phase-5.md",
+          "docs/stages/01-phase-0-architecture-deployment-skeleton/IMPLEMENTATION.md"
+        ]
+      },
+      "model": "gpt-6.2-sol",
+      "input_tokens": 10525,
+      "output_tokens": 595
+    }
+  ]
+}
