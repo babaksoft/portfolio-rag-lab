@@ -1,0 +1,494 @@
+{
+  "schema_version": 1,
+  "corpus_version": "b970c4c8252e76d8df74770bac93b52c379a2f46b7a2bbf6b30673f53bb93cda",
+  "cases": [
+    {
+      "case_id": "chat-context-budget",
+      "question": "When a general Chat conversation approaches the selected model's context limit, what stays in the prompt and what can be dropped?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Prompt capacity reserves space for the requested or default output and fixed prompt overhead.",
+        "The current input appears once. An active summary and the configured minimum of recent uncovered complete turns are mandatory when present.",
+        "Active memories are tried by most recent update, followed by extra uncovered turns newest first. Optional items that do not fit are skipped whole.",
+        "Incomplete output is excluded and the response provider is not called if mandatory context still cannot fit."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "chat-buddy-chat",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ]
+    },
+    {
+      "case_id": "chat-summary-and-memory",
+      "question": "What is the difference between a rolling summary and an extracted memory in general Chat, and can either reach Characters?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The rolling summary compresses older completed turns within one conversation and records the newest assistant message covered.",
+        "Extraction uses the exact committed user and assistant turn. Current active memory revisions are eligible across Chat conversations as the prompt budget allows.",
+        "Characters receives neither general Chat summaries nor general Chat memories."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "chat-buddy-chat",
+          "start_line": 9,
+          "end_line": 9
+        },
+        {
+          "source_id": "chat-buddy-chat",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "case_id": "chat-memory-lifecycle",
+      "question": "What happens to extracted Chat memories when their source conversation is deleted, and how can a user remove a memory?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Deleting the conversation removes its summaries and leaves its extracted memories with their source marked unavailable.",
+        "A user can reversibly exclude or reactivate a memory.",
+        "Permanently purging a memory removes its revision history and provenance."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "chat-buddy-chat",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "case_id": "characters-continuity-modes",
+      "question": "How does Chat Buddy Characters handle history differently in Ongoing, Storyline, and Timeline?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Ongoing is continuous and branchable, keeps a rolling summary, and has no extracted long-term memory.",
+        "Storyline organizes a continuity into scenes. Branching from an older scene with later history requires a reviewed independent fork.",
+        "Timeline creates days using the captured timezone as interaction begins. Closed days are readable, with retry and branching confined to the latest open day.",
+        "Only the current day's transcript supplies Timeline short-term history. Eligible memory and evolution carry across days."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "chat-buddy-characters",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ]
+    },
+    {
+      "case_id": "characters-evolution-acceptance",
+      "question": "How does an accepted relationship change in Characters go from a completed selected turn to durable state?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The service verifies the completed turn on the selected path and reserves an idempotent effect for the persona checkpoint.",
+        "The strategy receives a bounded snapshot and proposes typed changes, each citing the new turn.",
+        "Application validation checks evidence and policy and rejects a failed proposal as a whole. A valid empty proposal records no change.",
+        "Acceptance commits the terminal effect, an immutable event per command, and both projection caches in one transaction."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "chat-buddy-characters",
+          "start_line": 9,
+          "end_line": 11
+        }
+      ]
+    },
+    {
+      "case_id": "characters-evolution-replay-and-correction",
+      "question": "What happens to a Characters persona adaptation when I switch branches, and how can I inspect or correct it?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Replay starts from the reviewed starting relationship and no adaptations, using accepted events whose exact cited exchanges remain selected.",
+        "Switching branches can deactivate an event and reselecting its evidence can restore eligibility.",
+        "The Relationship evolution panel exposes active adaptations and the supporting user and persona exchanges.",
+        "On an active continuity, excluding, replacing, or restoring an interpretation appends a correction and leaves the original event and transcript intact."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "chat-buddy-characters",
+          "start_line": 12,
+          "end_line": 12
+        },
+        {
+          "source_id": "chat-buddy-characters",
+          "start_line": 17,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "case_id": "diabetes-data-cleaning-and-splits",
+      "question": "How did Diabetes Prediction clean the dataset, and which split was used for exploration, choosing thresholds, and reporting the final results?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Removing duplicates reduced 100,000 rows to 96,146.",
+        "Removing conflicting labels left 95,964 rows.",
+        "Exploration was limited to the training split.",
+        "Operating thresholds were selected on the validation split.",
+        "The final results came from the held-out test split."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "diabetes-prediction-data-and-reproducibility",
+          "start_line": 6,
+          "end_line": 8
+        }
+      ]
+    },
+    {
+      "case_id": "diabetes-operating-points",
+      "question": "For HistGradientBoosting, which cutoffs did Diabetes Prediction select for triage and balanced mode, what criteria did each policy have to meet, and how did each do on the held-out test split?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The triage policy required recall of at least 0.96 and precision of at least 0.25.",
+        "The triage cutoff was 0.3631, with held-out recall 0.9607 and precision 0.4024.",
+        "The balanced policy required F1 of at least 0.68.",
+        "The balanced cutoff was 0.8871, with held-out F1 of 0.7918."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "diabetes-prediction-operating-thresholds",
+          "start_line": 13,
+          "end_line": 14
+        }
+      ]
+    },
+    {
+      "case_id": "diabetes-mode-switch-and-shap",
+      "question": "In the local Diabetes Prediction app, what happens to the model, predicted probability, label, and SHAP explanation when I switch operating modes for the same input?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Both modes use the same frozen HistGradientBoosting artifact.",
+        "The selected mode changes the threshold, which can change the binary label for the same input.",
+        "The predicted probability stays the same.",
+        "The SHAP explanation stays the same because it explains the probability in the transformed feature space."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "diabetes-prediction-local-inference-and-explainability",
+          "start_line": 7,
+          "end_line": 9
+        }
+      ]
+    },
+    {
+      "case_id": "diabetes-sagemaker-threshold-artifact",
+      "question": "How does thresholds.json get from SageMaker training into evaluation and inference, and do the two scripts agree when the positive-class probability exactly equals the cutoff?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "sm_train.py writes the fixed triage and balanced thresholds to thresholds.json alongside the model artifacts.",
+        "sm_evaluate.py reads the thresholds from the model archive.",
+        "sm_inference.py loads thresholds.json with the model and chooses the cutoff using the first row's mode for the batch.",
+        "Inference treats equality as positive using >=, while evaluation uses >."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "diabetes-prediction-sagemaker-script-mode",
+          "start_line": 7,
+          "end_line": 9
+        }
+      ]
+    },
+    {
+      "case_id": "celebrity-scratch-cnn-and-optimizer",
+      "question": "How did the first Celebrity Faces scratch CNN behave, and what did the comparison of Adam, RMSprop, and momentum SGD show?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The initial network used 32- and 64-filter convolutional blocks with global average pooling and a dense head.",
+        "Its losses decreased, but training converged slowly and validation accuracy fluctuated.",
+        "Adam learned fastest, converged most smoothly, and gave the highest validation accuracy in the reported comparison.",
+        "RMSprop had noisier validation behavior, while momentum SGD learned more slowly and had lower validation performance.",
+        "The optimizer change did not overcome the difficulty of learning robust features from this dataset."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "celebrity-faces-scratch-cnn-and-optimizers",
+          "start_line": 5,
+          "end_line": 7
+        }
+      ]
+    },
+    {
+      "case_id": "celebrity-regularization-tradeoffs",
+      "question": "In Celebrity Faces Experiment 3, what did dropout and stronger augmentation change on their own, and what happened when they were combined?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Dropout alone reduced overfitting and narrowed the training–validation gap.",
+        "Stronger augmentation alone made training harder, delayed overfitting, and improved robustness.",
+        "The combination gave the best reported balance between learning and generalization, while feature learning remained limited."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "celebrity-faces-regularization-and-augmentation",
+          "start_line": 9,
+          "end_line": 11
+        }
+      ]
+    },
+    {
+      "case_id": "celebrity-framework-and-transfer-learning",
+      "question": "What did the PyTorch Lightning port show about framework choice, and what experiment did Celebrity Faces propose next?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Experiment 4 ported the best TensorFlow scratch configuration to PyTorch with PyTorch Lightning, retaining dropout and stronger augmentation.",
+        "The two implementations had similar learning curves and comparable performance.",
+        "The reported pattern pointed to limited feature learning with the small dataset rather than framework choice.",
+        "The proposed next experiment uses ImageNet-pretrained features for 10-class classification and compares validation performance with the scratch baseline."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "celebrity-faces-framework-comparison",
+          "start_line": 6,
+          "end_line": 8
+        },
+        {
+          "source_id": "celebrity-faces-framework-comparison",
+          "start_line": 13,
+          "end_line": 13
+        }
+      ]
+    },
+    {
+      "case_id": "support-desk-boardlight-account-scope",
+      "question": "Can a Support Desk operator use the implemented Boardlight workflow to verify that a customer's Pro subscription is active?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The current operator workflow answers general Boardlight product questions with an unreviewed draft and versioned evidence, or an evidence gap.",
+        "It cannot verify an individual customer's subscription, payment, or membership status.",
+        "Authorized account investigation and case workflows are planned."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "support-desk-overview",
+          "start_line": 5,
+          "end_line": 5
+        },
+        {
+          "source_id": "support-desk-overview",
+          "start_line": 9,
+          "end_line": 9
+        }
+      ]
+    },
+    {
+      "case_id": "support-desk-lookup-and-abstention",
+      "question": "What limits apply to lookup_references, what can its citation checks establish, and what does a Boardlight operator get when the references are insufficient?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "lookup_references supplies packaged, versioned Boardlight v1 documentation.",
+        "Each generation allows up to two lookups with up to four sources per lookup.",
+        "The application checks citation references, and a passing check alone does not establish claim support.",
+        "The current evidence-gap response explains the gap, gives a concrete next step, and returns an empty evidence list."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "support-desk-answer-path-and-persistence",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ]
+    },
+    {
+      "case_id": "support-desk-idempotency-and-linked-retry",
+      "question": "When resending a Boardlight question, how does Support Desk distinguish reopening a saved draft, resubmitting the same UUID, and explicitly retrying a failed attempt?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "An operator can reopen only their own saved drafts without another model call.",
+        "An exact repeat of an authenticated submission UUID replays the stored terminal outcome without another model call.",
+        "Reusing the UUID with different input is rejected.",
+        "An explicit retry uses a new UUID, names the prior failed attempt, and stays under the original interaction.",
+        "Each attempt can have only one direct retry."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "support-desk-answer-path-and-persistence",
+          "start_line": 9,
+          "end_line": 9
+        },
+        {
+          "source_id": "support-desk-answer-path-and-persistence",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "case_id": "support-desk-boardlight-judge-disagreements",
+      "question": "What did the Boardlight evaluation find that passing structural checks and a perfect Faithfulness score could still miss?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The Q11 fixture passed the structural checks while claiming 90 boards from BL-PLANS, which says the limit is three.",
+        "The Q10 draft gave both sets of link instructions instead of first clarifying which applied, despite scoring 1.00 in both paid runs.",
+        "In the repeat run, human review rejected Q01's implication that a Free workspace could have six members despite a 1.00 Faithfulness score."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "support-desk-evaluation",
+          "start_line": 7,
+          "end_line": 9
+        }
+      ]
+    },
+    {
+      "case_id": "lab-current-answer-path-and-agentic-plan",
+      "question": "What does Portfolio Retrieval Lab currently do when a reviewer submits a question, and where do multi-turn chat and agentic retrieval fit in its roadmap?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Streamlit sends the question to FastAPI through a typed client.",
+        "FastAPI searches the active PostgreSQL/pgvector build using exact cosine ranking and sends up to five excerpts to generation.",
+        "The current assistant is single-turn and returns a cited answer or abstains when evidence is insufficient.",
+        "Phase 4 plans deterministic multi-turn chat before comparing it with a bounded read-only retrieval agent."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "portfolio-rag-lab-overview",
+          "start_line": 6,
+          "end_line": 6
+        },
+        {
+          "source_id": "portfolio-rag-lab-overview",
+          "start_line": 16,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "case_id": "lab-index-activation-and-rollback",
+      "question": "In Portfolio Retrieval Lab, what identifies an index build, and how can someone check, activate, or roll back a build without losing the previous one?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "The build ID hashes the corpus version, chunking revision, embedding model, and embedding dimensions.",
+        "An existing build ID skips re-embedding.",
+        "A new build publishes metadata and chunks atomically, and a failed build leaves the active pointer unchanged.",
+        "A candidate can be queried or benchmarked by ID before explicit activation.",
+        "Rollback reactivates a prior build."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "portfolio-rag-lab-answer-path-and-index-builds",
+          "start_line": 8,
+          "end_line": 8
+        }
+      ]
+    },
+    {
+      "case_id": "lab-evaluation-retrieval-versus-generation",
+      "question": "When the Lab's Phase 3 vector rerun covered more required facts than Phase 2, what changed, and how does the benchmark distinguish a retrieval miss from an answer omission?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Required-fact coverage rose from 29/42 to 34/42 with the same ranked evidence and sent excerpts.",
+        "Recall@5 measures coverage in the first five hits, while sent-evidence coverage measures the excerpts actually sent to generation.",
+        "The eight facts still missing or partial all had support in the sent excerpts, so they were generation omissions."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "portfolio-rag-lab-evaluation",
+          "start_line": 10,
+          "end_line": 10
+        },
+        {
+          "source_id": "portfolio-rag-lab-evaluation",
+          "start_line": 13,
+          "end_line": 13
+        }
+      ]
+    },
+    {
+      "case_id": "compare-google-sign-in-and-group-authorization",
+      "question": "After Google/Cognito sign-in, which component owns browser authentication in Support Desk and Portfolio Retrieval Lab, what credentials reach FastAPI, and which group does each API require?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Support Desk's Streamlit UI owns the OIDC browser sign-in and application session.",
+        "Support Desk forwards only the Cognito access token and requires the operators group.",
+        "Portfolio Retrieval Lab's ALB manages browser sign-in.",
+        "The Lab forwards both the ALB-signed identity assertion and the Cognito access token for verification.",
+        "The Lab requires matching subjects and membership in the reviewers group."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "support-desk-aws-delivery-and-authentication",
+          "start_line": 6,
+          "end_line": 6
+        },
+        {
+          "source_id": "portfolio-rag-lab-aws-delivery-and-authentication",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ]
+    },
+    {
+      "case_id": "compare-phoenix-failure-traces",
+      "question": "What did the local Phoenix smoke checks show when a reference lookup failed in Support Desk versus when generation timed out in Portfolio Retrieval Lab?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Support Desk links the POST /questions request, agent run, and reference lookup tool spans.",
+        "The rejected lookup recorded lookup_failed on the tool span and returned HTTP 502.",
+        "The Lab links UI and API activity across retrieval and generation, with a trace ID in the API request_completed log.",
+        "The Lab's forced generation timeout returned HTTP 504, appeared in a five-span trace, and incremented the provider timeout metric."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "support-desk-observability",
+          "start_line": 6,
+          "end_line": 6
+        },
+        {
+          "source_id": "portfolio-rag-lab-observability",
+          "start_line": 6,
+          "end_line": 6
+        },
+        {
+          "source_id": "portfolio-rag-lab-observability",
+          "start_line": 9,
+          "end_line": 9
+        }
+      ]
+    },
+    {
+      "case_id": "compare-dvc-and-mlflow-use",
+      "question": "Both Diabetes Prediction and Celebrity Faces use DVC and MLflow. What data does each project version, and what does each record or publish through MLflow?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Diabetes Prediction versions its prepared dataset splits with DVC.",
+        "Diabetes Prediction tracks experiments and registers the final model in MLflow.",
+        "Celebrity Faces versions its prepared image data with DVC, including the 800-image training split.",
+        "Celebrity Faces uses MLflow to track training runs. Its TensorFlow baseline uses autologging and saves the learning-curve plot as a run artifact."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "diabetes-prediction-overview",
+          "start_line": 7,
+          "end_line": 7
+        },
+        {
+          "source_id": "celebrity-faces-overview",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ]
+    },
+    {
+      "case_id": "boardlight-refund-window",
+      "question": "How many days after a Boardlight Pro payment can a customer request a refund?",
+      "expected_outcome": "abstain"
+    },
+    {
+      "case_id": "characters-standalone-release-date",
+      "question": "On what date will Chat Buddy Characters launch as a standalone application?",
+      "expected_outcome": "abstain"
+    },
+    {
+      "case_id": "celebrity-pretrained-held-out-accuracy",
+      "question": "What held-out test accuracy did the ImageNet-pretrained classifier achieve in Celebrity Faces?",
+      "expected_outcome": "abstain"
+    },
+    {
+      "case_id": "diabetes-live-sagemaker-endpoint-url",
+      "question": "What is the current public HTTPS URL of the deployed Diabetes Prediction SageMaker inference endpoint?",
+      "expected_outcome": "abstain"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "source_id": "diabetes-prediction-overview",
+      "origin_url": "https://github.com/babaksoft/diabetes-prediction/tree/d76df5d88d7a033701e32c63dde31204eec9c062",
+      "content_sha256": "383a90fc0e1bfc9febb9bb583b3d2c22c0099b3d454b8f694a42845bbd8c65c7"
+    },
+    {
+      "source_id": "diabetes-prediction-data-and-reproducibility",
+      "origin_url": "https://github.com/babaksoft/diabetes-prediction/tree/d76df5d88d7a033701e32c63dde31204eec9c062",
+      "content_sha256": "27fdbc325998f2a693bb094ab795a2a2929966e1d4ac5ef2f1e2964bbbf85cd8"
+    },
+    {
+      "source_id": "diabetes-prediction-operating-thresholds",
+      "origin_url": "https://github.com/babaksoft/diabetes-prediction/tree/d76df5d88d7a033701e32c63dde31204eec9c062",
+      "content_sha256": "d089c6c27901e50d29fcd2f1dbbcfb37d31c6f5324b4883257c5940306554e18"
+    },
+    {
+      "source_id": "diabetes-prediction-local-inference-and-explainability",
+      "origin_url": "https://github.com/babaksoft/diabetes-prediction/tree/d76df5d88d7a033701e32c63dde31204eec9c062",
+      "content_sha256": "4ef95e780643cbce17d894ec42633bdfcd0452ba3e5bf65291690ca956774ea2"
+    },
+    {
+      "source_id": "diabetes-prediction-sagemaker-script-mode",
+      "origin_url": "https://github.com/babaksoft/diabetes-prediction/tree/d76df5d88d7a033701e32c63dde31204eec9c062",
+      "content_sha256": "c29ecd59f66925876c16f4ac64368d014632424f9fdf1ae01d05aafcbbd297ad"
+    },
+    {
+      "source_id": "celebrity-faces-overview",
+      "origin_url": "https://github.com/babaksoft/celebrity-faces/tree/7b07388a5a9da2815765636428d16e15f6fb2ee1",
+      "content_sha256": "48c7562dd96f7a4fde97ed04ac70aca2c001744af503903d3ccf4ad5d85460c3"
+    },
+    {
+      "source_id": "celebrity-faces-scratch-cnn-and-optimizers",
+      "origin_url": "https://github.com/babaksoft/celebrity-faces/tree/7b07388a5a9da2815765636428d16e15f6fb2ee1",
+      "content_sha256": "9eb58c104a709b7bd8c6b86590e4c117b46d0d932f9f2c5b97d5c4f5cd9fe300"
+    },
+    {
+      "source_id": "celebrity-faces-regularization-and-augmentation",
+      "origin_url": "https://github.com/babaksoft/celebrity-faces/tree/7b07388a5a9da2815765636428d16e15f6fb2ee1",
+      "content_sha256": "575e3e7c3c3ef4ead6185c25855dc9afee2acf37ebac8bc758713f79dfefc847"
+    },
+    {
+      "source_id": "celebrity-faces-framework-comparison",
+      "origin_url": "https://github.com/babaksoft/celebrity-faces/tree/7b07388a5a9da2815765636428d16e15f6fb2ee1",
+      "content_sha256": "1dde55e4ca05909390550b08a98cede65e10ad45a57e468139e1610f6fcb53b0"
+    },
+    {
+      "source_id": "chat-buddy-chat",
+      "origin_url": "https://github.com/babaksoft/chat-buddy/tree/b2c9e91ab8563c28b79e9c4b786ed8b2a58bafe6/src/chat_buddy/chat",
+      "content_sha256": "effdbd1dbcc8539fe38192b9ed4ff0eae0cd2c2b6d974f16465e8b65022867f7"
+    },
+    {
+      "source_id": "chat-buddy-characters",
+      "origin_url": "https://github.com/babaksoft/chat-buddy/tree/b2c9e91ab8563c28b79e9c4b786ed8b2a58bafe6/src/chat_buddy/characters",
+      "content_sha256": "de2d4f4ac31c26d02371a87bc128a6fed2c74ae0134e6dae2bbc94362caf8642"
+    },
+    {
+      "source_id": "support-desk-overview",
+      "origin_url": "https://github.com/babaksoft/support-desk/tree/523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+      "content_sha256": "3aed8403143dc18c397742cce165eea81f4c88e09e11c5a079adf5736e891740"
+    },
+    {
+      "source_id": "support-desk-answer-path-and-persistence",
+      "origin_url": "https://github.com/babaksoft/support-desk/tree/523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+      "content_sha256": "6f68d8abff3ff283f3e7ce97a0197b6be66b48827326ecb424144e75a9ee8251"
+    },
+    {
+      "source_id": "support-desk-evaluation",
+      "origin_url": "https://github.com/babaksoft/support-desk/tree/523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+      "content_sha256": "1aec5c731731b6f2141d3bdfa0975d935e15e2c4d45020e7450efa114647669d"
+    },
+    {
+      "source_id": "support-desk-observability",
+      "origin_url": "https://github.com/babaksoft/support-desk/tree/523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+      "content_sha256": "aa581e5dc8e8d68bcfd102f82118877731108ae4158cbd9caba0c896ccae0a95"
+    },
+    {
+      "source_id": "support-desk-aws-delivery-and-authentication",
+      "origin_url": "https://github.com/babaksoft/support-desk/tree/523a0cea57da12a7d7d45bf03a16f3d3d7b35d1c",
+      "content_sha256": "fdf0706aa999c30bb47e20241686604fdf39a76345ab69cc99bd18bedcb63c65"
+    },
+    {
+      "source_id": "portfolio-rag-lab-overview",
+      "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+      "content_sha256": "b11d2ebe2c44fc131b4113293b6406ed793fe1df6eaca93ab3b801a5889495eb"
+    },
+    {
+      "source_id": "portfolio-rag-lab-answer-path-and-index-builds",
+      "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+      "content_sha256": "d95c62d46365e642c8ad6e14dc28ac1d77e0e02712711e23e7962114b88c1167"
+    },
+    {
+      "source_id": "portfolio-rag-lab-evaluation",
+      "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+      "content_sha256": "79dee399cb3959e019d77d683a9cf8eb21049fc6c1d892928c5d6271c9562c1d"
+    },
+    {
+      "source_id": "portfolio-rag-lab-observability",
+      "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+      "content_sha256": "5347d90d46c839be5a836817faab04e1143f138c7c78ea31ff83324685706364"
+    },
+    {
+      "source_id": "portfolio-rag-lab-aws-delivery-and-authentication",
+      "origin_url": "https://github.com/babaksoft/portfolio-rag-lab/tree/2f97ad04f7a0fbea01344dd318eb4eafa0c13e04",
+      "content_sha256": "60d6b35f310fa68bf38977527c266508c6833a3ea20196adb47dc2a08aff1d8f"
+    }
+  ]
+}
