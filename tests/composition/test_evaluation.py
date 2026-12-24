@@ -148,7 +148,10 @@ async def test_saves_pinned_benchmark_run(tmp_path: Path, mismatch: bool) -> Non
     manifest = RunManifest.model_validate_json((output / "manifest.json").read_bytes())
     assert manifest.schema_version == 2
     assert manifest.retrieval is not None
-    assert manifest.retrieval.model_dump() == {"strategy": "vector", "top_k": 5}
+    assert manifest.retrieval.model_dump(exclude_none=True) == {
+        "strategy": "vector",
+        "top_k": 5,
+    }
     with pytest.raises(ValidationError, match="require retrieval settings"):
         RunManifest.model_validate(manifest.model_dump(exclude={"retrieval"}))
     with pytest.raises(ValidationError, match="do not match the manifest"):

@@ -1,8 +1,9 @@
-"""Publish complete builds and rank evidence with pgvector."""
+"""Publish complete builds and rank evidence with pgvector and full-text search."""
 
+import re
 from datetime import datetime
 
-from sqlalchemy import Float, func, insert, select
+from sqlalchemy import Float, String, func, insert, literal_column, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -14,6 +15,7 @@ from portfolio_rag.infrastructure.db.models import (
 )
 
 _ACTIVE_SLOT = 1
+_LEXICAL_TERM = re.compile(r"[\w]+(?:[./-][\w]+)*")
 
 
 class DbRetrievalRepository:
@@ -167,4 +169,56 @@ class DbRetrievalRepository:
                     distance=score,
                 )
                 for source_id, origin_url, start_line, end_line, text, score in rows
+            )
+
+    async def rank_lexical(
+        self, index_id: str, query: str, top_k: int
+    ) -> tuple[EvidenceChunk, ...]:
+        """Rank excerpts matching any searchable term in the original question.
+
+        Args:
+            index_id:
+                Complete build to query.
+            query:
+                Original question, tokenized into disjunctive search terms.
+            top_k:
+                Maximum number of matching evidence rows.
+
+        Returns:
+            Matching excerpts ordered by PostgreSQL lexical rank and stable ties.
+        """
+        terms = _LEXICAL_TERM.findall(query)
+        if not terms:
+            return ()
+
+        search_configuration = literal_column("'english'::regconfig", String())
+        # Quote each token so question text cannot supply web search operators.
+        query_text = " OR ".join(f'"{term}"' for term in dict.fromkeys(terms))
+        lexical_query = func.websearch_to_tsquery(search_configuration, query_text)
+        chunk = EvidenceChunkModel
+        document = func.to_tsvector(search_configuration, chunk.text)
+        score = func.ts_rank(document, lexical_query)
+        statement = (
+            select(
+                chunk.source_id,
+                chunk.origin_url,
+                chunk.start_line,
+                chunk.end_line,
+                chunk.text,
+            )
+            .where(chunk.index_id == index_id, document.bool_op("@@")(lexical_query))
+            .order_by(score.desc(), chunk.source_id.collate("C"), chunk.start_line)
+            .limit(top_k)
+        )
+        async with self._sessions() as session:
+            rows = await session.execute(statement)
+            return tuple(
+                EvidenceChunk(
+                    source_id=source_id,
+                    origin_url=origin_url,
+                    start_line=start_line,
+                    end_line=end_line,
+                    text=text,
+                )
+                for source_id, origin_url, start_line, end_line, text in rows
             )

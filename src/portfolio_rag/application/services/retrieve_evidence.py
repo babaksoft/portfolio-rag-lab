@@ -3,9 +3,9 @@
 import logging
 from collections.abc import Callable
 from time import perf_counter
-from typing import assert_never
 
 from portfolio_rag import operation_span, record_span_outcome
+from portfolio_rag.application.rank_fusion import fuse_ranked_evidence
 from portfolio_rag.application.retrieval import (
     DEFAULT_RETRIEVAL_CONFIGURATION,
     MAX_TOP_K,
@@ -111,14 +111,16 @@ class RetrieveEvidenceService:
                     raise InvalidQueryEmbeddingError(
                         "The query vector is invalid"
                     ) from None
-                strategy = self.configuration.strategy
-                match strategy:
-                    case "vector":
-                        evidence = await self._repository.rank(
-                            index.index_id, embedding.vector, top_k
-                        )
-                    case _:
-                        assert_never(strategy)
+                hybrid = self.configuration.hybrid
+                depth = top_k if hybrid is None else max(top_k, hybrid.candidate_depth)
+                evidence = await self._repository.rank(
+                    index.index_id, embedding.vector, depth
+                )
+                if hybrid is not None:
+                    lexical = await self._repository.rank_lexical(
+                        index.index_id, query, depth
+                    )
+                    evidence = fuse_ranked_evidence(evidence, lexical, hybrid, top_k)
                 outcome = "success" if evidence else "empty"
                 return RetrievalResult(index=index, evidence=evidence)
             finally:

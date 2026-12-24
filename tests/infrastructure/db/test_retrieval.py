@@ -15,11 +15,16 @@ from sqlalchemy.exc import IntegrityError
 from portfolio_rag.api import ApiSettings
 from portfolio_rag.application import (
     EMBEDDING_DIMENSIONS,
+    EvidenceChunk,
     GeneratedAnswer,
     GenerationAttempt,
+    HybridRetrievalConfiguration,
+    IndexSpecification,
     ProposedAnswer,
     ProposedClaim,
     QueryEmbedding,
+    RetrievalConfiguration,
+    RetrievalStrategy,
 )
 from portfolio_rag.application.services import (
     ActivateRetrievalIndexService,
@@ -193,10 +198,14 @@ def _generate_fixture_answer(
 @pytest.mark.integration
 @pytest.mark.anyio
 @pytest.mark.parametrize("anyio_backend", ["asyncio"])
-async def test_api_and_benchmark_share_vector_configuration(
-    integration_database_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("strategy", ["vector", "hybrid"])
+async def test_api_and_benchmark_share_retrieval_configuration(
+    integration_database_url: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    strategy: RetrievalStrategy,
 ) -> None:
-    """Compare the active and pinned answer paths against the same vector build.
+    """Compare the active and pinned answer paths against the same build.
 
     Args:
         integration_database_url:
@@ -205,6 +214,8 @@ async def test_api_and_benchmark_share_vector_configuration(
             Temporary destination for benchmark files.
         monkeypatch:
             Fixture for replacing the API's external inference providers.
+        strategy:
+            Retrieval mode to exercise through both entry points.
     """
     corpus_dir = _SEED / "corpus"
     dataset_path = _SEED / "evaluation.json"
@@ -224,7 +235,7 @@ async def test_api_and_benchmark_share_vector_configuration(
         authentication_mode="disabled",
         database_url=SecretStr(integration_database_url),
         openai_api_key=SecretStr("synthetic-key"),
-        retrieval_strategy="vector",
+        retrieval_strategy=strategy,
     )
     pricing = Pricing(
         as_of=date(2026, 12, 9),
@@ -244,8 +255,13 @@ async def test_api_and_benchmark_share_vector_configuration(
             corpus.version, f"{CHUNKING_REVISION}-{uuid4()}", prepare_chunks(corpus)
         )
         await ActivateRetrievalIndexService(repository).execute(index.index_id)
-        expected = await repository.rank(index.index_id, _embedding(1), 5)
-        assert len(expected) == 5
+        retrieve = RetrieveEvidenceService(
+            repository, embedder, configuration=settings.retrieval_configuration
+        )
+        expected = [
+            (await retrieve.execute(case.question, index_id=index.index_id)).evidence
+            for case in dataset.cases
+        ]
         app = create_app(settings=settings)
         async with (
             app.router.lifespan_context(app),
@@ -283,16 +299,114 @@ async def test_api_and_benchmark_share_vector_configuration(
         "answered",
         "abstained",
     ]
-    for response, record in zip(responses, run.records, strict=True):
+    for response, record, evidence in zip(
+        responses, run.records, expected, strict=True
+    ):
         assert response.status_code == 200
-        assert record.execution.ranked_evidence == expected
-        assert record.execution.sent_evidence == expected
+        assert len(evidence) == 5
+        assert record.execution.ranked_evidence == evidence
+        assert record.execution.sent_evidence == evidence
         assert record.execution.result is not None
         result = response.json()
         del result["correlation_id"]
         assert result == record.execution.result.model_dump(mode="json")
-    texts = tuple(hit.chunk.text for hit in expected)
     assert (
         generator.generate.await_args_list
-        == [call(case.question, texts) for case in dataset.cases] * 2
+        == [
+            call(case.question, tuple(hit.chunk.text for hit in evidence))
+            for case, evidence in zip(dataset.cases, expected, strict=True)
+        ]
+        * 2
     )
+
+
+def _chunk(source_id: str, text: str) -> EvidenceChunk:
+    """Create one single-line excerpt for ranking in an isolated test build.
+
+    Args:
+        source_id:
+            Identifier used for deterministic ties.
+        text:
+            Content to index for lexical retrieval.
+
+    Returns:
+        One citable test excerpt.
+    """
+    return EvidenceChunk(
+        source_id=source_id,
+        text=text,
+        start_line=1,
+        end_line=1,
+        origin_url=f"https://example.com/{source_id}",
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_hybrid_recovers_lexical_only_evidence_with_stable_ties(
+    integration_database_url: str,
+) -> None:
+    """Exercise overlap, weight changes, empty lexical results, and build isolation.
+
+    Args:
+        integration_database_url:
+            URL of the dedicated migrated integration database.
+    """
+    database = Database(integration_database_url, connection_timeout_seconds=2.0)
+    repository = DbRetrievalRepository(database.sessions)
+    embedder = _SeedEmbedder()
+    index = IndexSpecification(
+        corpus_version="a" * 64,
+        chunking_revision=str(uuid4()),
+        embedding_model=embedder.model_id,
+    )
+    other_index = index.model_copy(update={"chunking_revision": str(uuid4())})
+    hybrid = HybridRetrievalConfiguration(candidate_depth=5)
+    retrieve = RetrieveEvidenceService(
+        repository,
+        embedder,
+        configuration=RetrievalConfiguration(strategy="hybrid", hybrid=hybrid),
+    )
+    lexical_first = RetrieveEvidenceService(
+        repository,
+        embedder,
+        configuration=RetrievalConfiguration(
+            strategy="hybrid",
+            hybrid=hybrid.model_copy(update={"lexical_weight": 0.8}),
+        ),
+    )
+    chunks = [_chunk(source_id, "planet") for source_id in ("a", "b", "c", "d")]
+    chunks.extend([_chunk("m-overlap", "quasar"), _chunk("z-lexical", "quasar")])
+
+    try:
+        await repository.save(
+            index, chunks, [_embedding(0)] * 4 + [_embedding(1), _embedding(0)]
+        )
+        await repository.save(
+            other_index, [_chunk("foreign", "quasar")], [_embedding(1)]
+        )
+        await repository.activate(other_index.index_id)
+        question = "Which excerpt mentions QUASAR?"
+        paired = await retrieve.execute(question, index_id=index.index_id)
+        weighted = await lexical_first.execute(question, index_id=index.index_id)
+        vector = await repository.rank(index.index_id, _embedding(1), 5)
+        empty = await retrieve.execute("the and or", index_id=index.index_id)
+        active = await retrieve.execute(question)
+    finally:
+        await database.dispose()
+
+    assert [hit.chunk.source_id for hit in vector] == ["m-overlap", "a", "b", "c", "d"]
+    assert [hit.chunk.source_id for hit in paired.evidence] == [
+        "m-overlap",
+        "a",
+        "z-lexical",
+        "b",
+        "c",
+    ]
+    assert paired.evidence[0].fusion_score == pytest.approx(1 / 61)
+    assert paired.evidence[1].fusion_score == paired.evidence[2].fusion_score
+    assert paired.evidence[2].distance is None
+    assert weighted.evidence[1].chunk.source_id == "z-lexical"
+    assert [hit.chunk for hit in empty.evidence] == [hit.chunk for hit in vector]
+    assert [hit.chunk.source_id for hit in active.evidence] == ["foreign"]

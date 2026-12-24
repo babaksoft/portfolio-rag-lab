@@ -148,7 +148,10 @@ async def _run(arguments: argparse.Namespace) -> None:
                 )
                 print(json.dumps({"index_id": index.index_id, **index.model_dump()}))
             else:
-                result = await RetrieveEvidenceService(repository, embedder).execute(
+                retrieve = RetrieveEvidenceService(
+                    repository, embedder, configuration=settings.retrieval_configuration
+                )
+                result = await retrieve.execute(
                     arguments.question,
                     index_id=arguments.index_id,
                     top_k=arguments.top_k,

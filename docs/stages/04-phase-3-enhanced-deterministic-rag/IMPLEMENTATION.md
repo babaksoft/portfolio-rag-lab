@@ -107,3 +107,31 @@ On a disposable migrated pgvector database, fixed providers produced the same
 ordered excerpts, cited answers, and abstention through the API and benchmark.
 Rescoring the saved Phase 2 run reproduced its original scores byte-for-byte,
 and reporting used the original Faithfulness and fact-review artifacts.
+
+## Slice 3 — Compare lexical/vector hybrid retrieval
+
+The API, index query command, and benchmark can select `hybrid` through the
+[same settings](../../../data/portfolio/README.md#run-the-evaluation-benchmark).
+Both branches query the selected build's existing LlamaIndex chunks.
+The vector branch uses exact cosine distance with the existing embeddings.
+The lexical branch combines the question's terms with OR after PostgreSQL
+English text analysis, matches against the stored excerpts, and ranks by
+`ts_rank`. It computes the text vectors at query time and needs no migration.
+
+Weighted reciprocal rank fusion adds `weight / (60 + rank)` for each branch
+that returns a given chunk. Ranks start at one, and the vector weight
+complements the lexical weight. Each branch breaks ties by source ID and
+start line. Fusion uses those same keys to identify overlapping chunks and
+break equal scores. The initial setting gives both branches equal weight
+and takes at most ten candidates each, then returns up to five fused
+excerpts. The setting is recorded in the benchmark manifest, and vector
+remains the default.
+
+The pinned LlamaIndex release provides Markdown chunking and OpenAI
+embeddings. Its reciprocal-rank fusion implementation omits branch weights,
+so the application applies the weighted rule to the ranked database results.
+
+In the expanded build's 74 excerpts, a local lexical-only check ranked the
+expected Diabetes passage first and the missing Celebrity Faces passage
+second for `compare-dvc-and-mlflow-use`. This measures lexical relevance
+before fusion.

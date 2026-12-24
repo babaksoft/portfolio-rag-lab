@@ -189,13 +189,35 @@ Use a migrated local database, an OpenAI key configured as for the index
 command, and the complete index ID returned by `retrieval_index.py build`.
 The index can be a candidate. Each case queries the supplied build ID.
 
-The API and benchmark read `PORTFOLIO_RAG_API_RETRIEVAL_STRATEGY` from the
-process environment or local `.env` at startup. Set it to `vector` to select
+The API, benchmark, and `retrieval_index.py query` read
+`PORTFOLIO_RAG_API_RETRIEVAL_STRATEGY` from the process environment or local
+`.env` at startup. Set it to `vector` to select
 the default exact cosine ranking with five results and ties by source ID and
-starting line. To reproduce a run, use its revision, retrieval settings, index
-ID, dataset, and pricing. To exercise that configuration in the API, activate
-the recorded build in the API's database and restart the API with the same
-strategy.
+starting line. Set it to `hybrid` to combine vector and PostgreSQL lexical
+rankings on the selected build. Both modes use the existing LlamaIndex
+Markdown chunks and OpenAI embedding model. Hybrid works with existing
+builds and produces the same kind of citable excerpts.
+
+| Hybrid setting | Default | Effect |
+| --- | ---: | --- |
+| `PORTFOLIO_RAG_API_RETRIEVAL_LEXICAL_WEIGHT` | `0.5` | Share of weighted reciprocal rank fusion assigned to the lexical branch, strictly between 0 and 1. |
+| `PORTFOLIO_RAG_API_RETRIEVAL_CANDIDATE_DEPTH` | `10` | Maximum candidates from each branch before fusion, from 5 to 100. The fused list still has at most five excerpts. |
+
+If a question depends on a name or identifier, compare the ranked and sent
+excerpts across `vector` and `hybrid` on the same build. Increasing the lexical
+weight gives lexical ranks more influence. Increasing candidate depth lets
+each branch contribute chunks from further down its list. Change one setting
+at a time on development cases. To reproduce a run, use its revision,
+retrieval settings, index ID, dataset, and pricing. To exercise it in the API,
+activate the recorded build and restart the API with the same settings.
+
+```bash
+PORTFOLIO_RAG_API_RETRIEVAL_STRATEGY=hybrid \
+PORTFOLIO_RAG_API_RETRIEVAL_LEXICAL_WEIGHT=0.65 \
+uv run --locked --group retrieval python scripts/retrieval_index.py query \
+  "Which data do Diabetes Prediction and Celebrity Faces version with DVC?" \
+  --index-id "$candidate_index_id"
+```
 
 ```bash
 release=data/portfolio/releases/ec7474a512014c17d3e5a56b67573e64ba048e1788d2720169f0383313c0db8d
@@ -230,6 +252,9 @@ the corpus and the pricing matches the configured models. It writes three files.
 | `cases.jsonl` | One JSON record per case in dataset order. Includes ranked hits, the excerpts sent to generation, the returned answer and citations or a safe error code, timings in milliseconds, provider-reported usage, and estimated costs. |
 
 Version 2 manifests record the strategy and effective cutoff in `retrieval`.
+Hybrid runs also record the lexical ranker version, candidate depth, weight,
+and fusion constant. Hybrid case records include the fusion score. Cosine
+distance is null for chunks that only appeared in the lexical branch.
 The saved-run tools also read version 1 manifests, which used vector search
 with the cutoff recorded in `top_k`.
 

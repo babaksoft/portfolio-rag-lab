@@ -3,9 +3,9 @@
 from datetime import datetime
 from hashlib import sha256
 from math import isfinite
-from typing import Final, Literal, Protocol
+from typing import Final, Literal, Protocol, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from portfolio_rag.validation import SHA256_HEX_PATTERN
 
@@ -13,7 +13,44 @@ EMBEDDING_DIMENSIONS: Final = 1536
 DEFAULT_TOP_K: Final = 5
 MAX_TOP_K = 100
 
-type RetrievalStrategy = Literal["vector"]
+type RetrievalStrategy = Literal["vector", "hybrid"]
+
+
+class HybridRetrievalConfiguration(BaseModel):
+    """Define the effective lexical ranking and fusion settings.
+
+    Attributes:
+        lexical_ranker:
+            Version of the lexical query and ranking rule.
+        lexical_weight:
+            Share of the reciprocal rank contribution assigned to lexical search.
+        candidate_depth:
+            Maximum candidates retrieved from each branch for an answer.
+        rank_constant:
+            Fixed offset added to each one-based rank before taking its reciprocal.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    lexical_ranker: Literal["postgres-english-ts-rank-v1"] = Field(
+        default="postgres-english-ts-rank-v1",
+        description="Versioned PostgreSQL lexical query and ranking rule.",
+    )
+    lexical_weight: float = Field(
+        default=0.5, gt=0, lt=1, description="Lexical share of weighted RRF."
+    )
+    candidate_depth: int = Field(
+        default=10,
+        ge=DEFAULT_TOP_K,
+        le=MAX_TOP_K,
+        description="Maximum candidates per branch before fusion.",
+    )
+    rank_constant: Literal[60] = Field(
+        default=60, description="Fixed denominator offset for one-based ranks."
+    )
+
+
+DEFAULT_HYBRID_RETRIEVAL_CONFIGURATION: Final = HybridRetrievalConfiguration()
 
 
 class RetrievalConfiguration(BaseModel):
@@ -21,9 +58,11 @@ class RetrievalConfiguration(BaseModel):
 
     Attributes:
         strategy:
-            Exact cosine vector search with ties by source ID and starting line.
+            Exact cosine vector search or weighted fusion with lexical search.
         top_k:
             Fixed maximum number of ranked excerpts for an answer.
+        hybrid:
+            Effective hybrid settings, populated only for the hybrid strategy.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -34,6 +73,26 @@ class RetrievalConfiguration(BaseModel):
     top_k: Literal[5] = Field(
         default=DEFAULT_TOP_K, description="Maximum number of ranked answer excerpts."
     )
+    hybrid: HybridRetrievalConfiguration | None = Field(
+        default=None, description="Fusion settings when hybrid retrieval is selected."
+    )
+
+    @model_validator(mode="after")
+    def validate_hybrid_settings(self) -> Self:
+        """Check that the saved ranking settings match the selected strategy.
+
+        Returns:
+            The validated configuration.
+
+        Raises:
+            ValueError:
+                Hybrid settings are missing or provided for vector retrieval.
+        """
+        if (self.hybrid is not None) != (self.strategy == "hybrid"):
+            raise ValueError(
+                "Hybrid settings are required only for the hybrid strategy"
+            )
+        return self
 
 
 DEFAULT_RETRIEVAL_CONFIGURATION: Final = RetrievalConfiguration()
@@ -115,19 +174,26 @@ class EvidenceChunk(BaseModel):
 
 
 class RankedEvidence(BaseModel):
-    """Evidence and its exact cosine distance to the query.
+    """Evidence and the available scores from the configured retrieval strategy.
 
     Attributes:
         chunk:
             Retrieved excerpt and its source location.
         distance:
-            Cosine distance, with smaller values ranking first.
+            Exact cosine distance, or null for a lexical-only candidate.
+        fusion_score:
+            Weighted reciprocal rank score for hybrid results, or null for vector.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     chunk: EvidenceChunk = Field(description="Retrieved excerpt and its location.")
-    distance: float = Field(description="Unitless cosine distance to the query vector.")
+    distance: float | None = Field(
+        description="Unitless cosine distance, null when absent from the vector list."
+    )
+    fusion_score: float | None = Field(
+        default=None, description="Weighted reciprocal rank score for hybrid retrieval."
+    )
 
 
 class RetrievalResult(BaseModel):
@@ -143,9 +209,7 @@ class RetrievalResult(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     index: IndexSpecification = Field(description="Build identity and configuration.")
-    evidence: tuple[RankedEvidence, ...] = Field(
-        description="Nearest excerpts in order."
-    )
+    evidence: tuple[RankedEvidence, ...] = Field(description="Excerpts in rank order.")
 
 
 class QueryEmbedding(BaseModel):
@@ -274,6 +338,24 @@ class RetrievalRepository(Protocol):
 
         Returns:
             The nearest evidence in rank order.
+        """
+        ...
+
+    async def rank_lexical(
+        self, index_id: str, query: str, top_k: int
+    ) -> tuple[EvidenceChunk, ...]:
+        """Rank matching excerpts from the selected build by lexical relevance.
+
+        Args:
+            index_id:
+                Identifier of the selected build.
+            query:
+                The original question text.
+            top_k:
+                Maximum number of matching chunks to return.
+
+        Returns:
+            Matching excerpts in descending lexical rank with stable ties.
         """
         ...
 

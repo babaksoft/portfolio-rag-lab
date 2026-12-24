@@ -108,6 +108,26 @@ and reviews for the comparisons used in retain or drop decisions.
 
 ## Run the reference
 
+### Slice 3 on the expanded release
+
+Use the [27-case vector baseline manifest](../../../data/portfolio/evals/phase3-baseline-01/manifest.json)
+for the expanded corpus, dataset digest, build, and pricing. Use the same
+generation and judge settings listed above. Run both strategies on that
+build at the same revision and record run order. For the initial hybrid
+candidate, set lexical weight to 0.5 and candidate depth to 10.
+
+The development case is `compare-dvc-and-mlflow-use`. The predicted gain is
+to send `celebrity-faces-overview:7` while keeping the expected Diabetes
+range and to return a cited answer covering both projects. Treat the other
+26 cases as regression checks. Compare the frozen configurations on the
+[expanded-release held-out cross-project case](../../../data/portfolio/evals/phase3-hybrid-diagnostics-v1/final.json).
+Look for better first relevant rank or coverage of evidence from the two
+projects, then review the answer and its citations. Apply the decision rules
+above before retaining hybrid. Keep the earlier reference below for the
+original 14-case experiment.
+
+### Original 14-case reference
+
 Run from a clean checkout with local pgvector migrated and the pinned build
 present. [Build the index](../../../data/portfolio/README.md#build-verify-and-activate-a-retrieval-index)
 if required and confirm the returned ID. Each rerun needs a fresh output path.
