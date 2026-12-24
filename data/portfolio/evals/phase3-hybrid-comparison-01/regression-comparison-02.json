@@ -1,0 +1,308 @@
+{
+  "vector": {
+    "recall": {
+      "numerator": 22.5,
+      "denominator": 23,
+      "mean": 0.9782608695652174
+    },
+    "mrr": 0.8623188405797102,
+    "sent": 0.9782608695652174,
+    "citation_validity": {
+      "numerator": 22.0,
+      "denominator": 22,
+      "mean": 1.0
+    },
+    "outcome_accuracy": {
+      "numerator": 26.0,
+      "denominator": 27,
+      "mean": 0.9629629629629629
+    },
+    "errors": 0,
+    "median_retrieval_ms": 437.5,
+    "median_total_ms": 2394.6,
+    "p95_total_ms": 3754.8,
+    "priced_cases": 27,
+    "total_usd": "0.05215745"
+  },
+  "hybrid": {
+    "recall": {
+      "numerator": 22.666666666666668,
+      "denominator": 23,
+      "mean": 0.9855072463768116
+    },
+    "mrr": 0.927536231884058,
+    "sent": 0.9855072463768116,
+    "citation_validity": {
+      "numerator": 23.0,
+      "denominator": 23,
+      "mean": 1.0
+    },
+    "outcome_accuracy": {
+      "numerator": 27.0,
+      "denominator": 27,
+      "mean": 1.0
+    },
+    "errors": 0,
+    "median_retrieval_ms": 352.5,
+    "median_total_ms": 2318.8,
+    "p95_total_ms": 3756.3,
+    "priced_cases": 27,
+    "total_usd": "0.05506670"
+  },
+  "cases": {
+    "characters-evolution-acceptance": {
+      "deltas": {
+        "first": [
+          2,
+          1
+        ]
+      },
+      "vector": {
+        "recall": 1.0,
+        "coverage": 1.0,
+        "sent": [
+          [
+            "chat-buddy-characters",
+            9,
+            11
+          ]
+        ],
+        "first": 2,
+        "status": "answered",
+        "citations": true,
+        "answer": "After the visible reply is committed, the system verifies that the persona reply directly follows its user message on the continuity's selected path, reserves one idempotent effect for that persona checkpoint, and selects a bounded snapshot. The proposal is then validated atomically for provenance, scope, evidence, bounds, duplicate targets, expected current values, intent, boundaries, legal transitions, thresholds, and persona-core compatibility. If accepted, the terminal effect is committed with one immutable event per command, and that event stores the typed change, rationale, exact evidence references, revisions, timestamp, and configuration provenance. [2]\n\nOnce accepted, replay rebuilds the durable state by starting from the reviewed relationship and no adaptations, then replaying accepted events in deterministic order. The projections are rebuildable caches rather than the source of truth, and every cited exchange must remain selected; changing the selected evidence can deactivate an event, while switching back can restore its eligibility. [2]\n\nThe continuity remains isolated within one identity and persona, and accepted evolution carries across only within that continuity mode. Storyline and Timeline can preserve or propagate evolution through reviewed history, while a fresh continuity inherits none. [3]"
+      },
+      "hybrid": {
+        "recall": 1.0,
+        "coverage": 1.0,
+        "sent": [
+          [
+            "chat-buddy-characters",
+            9,
+            11
+          ]
+        ],
+        "first": 1,
+        "status": "answered",
+        "citations": true,
+        "answer": "An accepted relationship change starts when the visible reply is committed on the continuity\u2019s selected path, and the evolution service confirms that this persona reply directly follows its user message. Archived continuities cannot evolve, and the service reserves one idempotent effect per persona checkpoint while taking a bounded snapshot. [1]\n\nThe proposal is then validated atomically for provenance, scope, source, revisions, and evidence eligibility, along with bounds, duplicate targets, expected current values, intent, boundaries, legal transitions, thresholds, and persona-core compatibility. If validation succeeds, the acceptance is recorded as a terminal effect. [1]\n\nPersistence happens in one transaction: the repository completes the terminal effect and, on acceptance, writes one immutable event per command plus both projection caches. Each event stores the typed change, rationale, exact evidence references, revisions, timestamp, and configuration provenance; rejection or no change leaves the projections untouched. [1]\n\nAfter that, projection replay rebuilds the durable state from the reviewed relationship by replaying accepted events in deterministic order. The system starts from the reviewed relationship and no adaptations, and the projections are rebuildable caches rather than the source of truth. [1]\n\nIn Characters, the resulting durable state is what the continuity page shows under Relationship evolution, where users can compare the starting and current state, inspect milestones and active adaptations, and read the exact exchanges behind the inference. [2]"
+      }
+    },
+    "lab-evaluation-retrieval-versus-generation": {
+      "deltas": {
+        "first": [
+          2,
+          1
+        ]
+      },
+      "vector": {
+        "recall": 1.0,
+        "coverage": 1.0,
+        "sent": [
+          [
+            "portfolio-rag-lab-evaluation",
+            10,
+            10
+          ],
+          [
+            "portfolio-rag-lab-evaluation",
+            13,
+            13
+          ]
+        ],
+        "first": 2,
+        "status": "answered",
+        "citations": true,
+        "answer": "The Phase 3 vector rerun covered more required facts even though the retrieved evidence did not change; the same ranked evidence ranges and sent excerpts were used, and the increase in coverage was attributed to answer quality changing rather than retrieval changing. In the reported comparison, required-fact coverage went from 29/42 to 34/42 while the evidence sent to generation stayed the same. [1] [2] [3]\n\nThe benchmark separates a retrieval miss from an answer omission by checking both retrieval coverage and what was actually sent to generation. Recall@5 and sent-evidence coverage verify whether the expected evidence ranges are covered by retrieved hits or by the excerpts passed to the model, while required-fact review judges completeness against the saved answer. If a fact has support in the sent excerpts but is missing or only partially covered in the answer, it is treated as a generation omission; if the needed evidence is not in the retrieved or sent excerpts, it is a retrieval or context-cutoff miss. In the Phase 3 rerun, the remaining missing or partial facts all had support in the sent excerpts, so they were generation omissions, not retrieval misses. [2] [4]"
+      },
+      "hybrid": {
+        "recall": 1.0,
+        "coverage": 1.0,
+        "sent": [
+          [
+            "portfolio-rag-lab-evaluation",
+            10,
+            10
+          ],
+          [
+            "portfolio-rag-lab-evaluation",
+            13,
+            13
+          ]
+        ],
+        "first": 1,
+        "status": "answered",
+        "citations": true,
+        "answer": "The Phase 3 vector rerun covered more required facts even though retrieval did not change: it had the same ranked evidence ranges and sent excerpts as Phase 2, and the reported improvement from 29/42 to 34/42 happened despite identical retrieved evidence. That indicates the change was in answer generation quality, not in retrieval. [1] [2] [4]\n\nThe benchmark separates a retrieval miss from an answer omission by scoring these stages differently. Recall@5 and sent-evidence coverage check whether the retrieved or actually sent excerpts contain the expected evidence ranges, while required-fact review checks whether the saved answer itself includes each numbered fact. So a retrieval miss is when the needed evidence is not present in the retrieved/sent excerpts, whereas an answer omission is when the evidence is present in the sent excerpts but the answer still leaves the fact out. [1] [2] [3]"
+      }
+    },
+    "compare-phoenix-failure-traces": {
+      "deltas": {
+        "recall": [
+          1.0,
+          0.6666666666666666
+        ],
+        "coverage": [
+          1.0,
+          0.6666666666666666
+        ],
+        "sent": [
+          [
+            [
+              "support-desk-observability",
+              6,
+              6
+            ],
+            [
+              "portfolio-rag-lab-observability",
+              6,
+              6
+            ],
+            [
+              "portfolio-rag-lab-observability",
+              9,
+              9
+            ]
+          ],
+          [
+            [
+              "support-desk-observability",
+              6,
+              6
+            ],
+            [
+              "portfolio-rag-lab-observability",
+              9,
+              9
+            ]
+          ]
+        ]
+      },
+      "vector": {
+        "recall": 1.0,
+        "coverage": 1.0,
+        "sent": [
+          [
+            "support-desk-observability",
+            6,
+            6
+          ],
+          [
+            "portfolio-rag-lab-observability",
+            6,
+            6
+          ],
+          [
+            "portfolio-rag-lab-observability",
+            9,
+            9
+          ]
+        ],
+        "first": 1,
+        "status": "answered",
+        "citations": true,
+        "answer": "In Support Desk, the rejected reference-lookup smoke check showed the tool span recording lookup_failed and the request returning HTTP 502. [2]\n\nIn Portfolio Retrieval Lab, the local smoke check with synthetic provider responses showed a cited HTTP 200 and a forced generation timeout returning HTTP 504. [1]"
+      },
+      "hybrid": {
+        "recall": 0.6666666666666666,
+        "coverage": 0.6666666666666666,
+        "sent": [
+          [
+            "support-desk-observability",
+            6,
+            6
+          ],
+          [
+            "portfolio-rag-lab-observability",
+            9,
+            9
+          ]
+        ],
+        "first": 1,
+        "status": "answered",
+        "citations": true,
+        "answer": "In Support Desk, the local Phoenix smoke check for a failed reference lookup showed the tool span recording lookup_failed, and the request returned HTTP 502. [1]\n\nIn Portfolio Retrieval Lab, the local smoke check for generation timing out showed a forced generation timeout returning HTTP 504, with the request also producing a five-span trace. [2]"
+      }
+    },
+    "compare-dvc-and-mlflow-use": {
+      "deltas": {
+        "recall": [
+          0.5,
+          1.0
+        ],
+        "coverage": [
+          0.5,
+          1.0
+        ],
+        "sent": [
+          [
+            [
+              "diabetes-prediction-overview",
+              7,
+              7
+            ]
+          ],
+          [
+            [
+              "diabetes-prediction-overview",
+              7,
+              7
+            ],
+            [
+              "celebrity-faces-overview",
+              7,
+              7
+            ]
+          ]
+        ],
+        "first": [
+          2,
+          1
+        ],
+        "status": [
+          "abstained",
+          "answered"
+        ],
+        "citations": [
+          null,
+          true
+        ]
+      },
+      "vector": {
+        "recall": 0.5,
+        "coverage": 0.5,
+        "sent": [
+          [
+            "diabetes-prediction-overview",
+            7,
+            7
+          ]
+        ],
+        "first": 2,
+        "status": "abstained",
+        "citations": null,
+        "answer": "I don't have enough evidence in the portfolio to answer that question."
+      },
+      "hybrid": {
+        "recall": 1.0,
+        "coverage": 1.0,
+        "sent": [
+          [
+            "diabetes-prediction-overview",
+            7,
+            7
+          ],
+          [
+            "celebrity-faces-overview",
+            7,
+            7
+          ]
+        ],
+        "first": 1,
+        "status": "answered",
+        "citations": true,
+        "answer": "In Diabetes Prediction, DVC versions the prepared dataset splits: the prepared data is a content-addressed three-file directory, and MLflow logs all three dataset splits plus experiment parameters, metrics, and artifacts; the final model is registered in the MLflow Model Registry. [1] [2]\n\nIn Celebrity Faces, DVC versions the prepared image data, including the 800-image training split, and MLflow tracks training runs; the TensorFlow baseline uses autologging and saves its learning-curve plot as a run artifact. [3]"
+      }
+    }
+  }
+}

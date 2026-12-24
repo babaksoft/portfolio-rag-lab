@@ -1,0 +1,87 @@
+{
+  "vector": {
+    "recall": {
+      "numerator": 0.5,
+      "denominator": 1,
+      "mean": 0.5
+    },
+    "mrr": 1.0,
+    "sent": 0.5,
+    "citation_validity": {
+      "numerator": 1.0,
+      "denominator": 1,
+      "mean": 1.0
+    },
+    "outcome_accuracy": {
+      "numerator": 1.0,
+      "denominator": 1,
+      "mean": 1.0
+    },
+    "errors": 0,
+    "median_retrieval_ms": 1491.0,
+    "median_total_ms": 3384.7,
+    "p95_total_ms": 3384.7,
+    "priced_cases": 1,
+    "total_usd": "0.00216463"
+  },
+  "hybrid": {
+    "recall": {
+      "numerator": 0.5,
+      "denominator": 1,
+      "mean": 0.5
+    },
+    "mrr": 1.0,
+    "sent": 0.5,
+    "citation_validity": {
+      "numerator": 1.0,
+      "denominator": 1,
+      "mean": 1.0
+    },
+    "outcome_accuracy": {
+      "numerator": 1.0,
+      "denominator": 1,
+      "mean": 1.0
+    },
+    "errors": 0,
+    "median_retrieval_ms": 1936.4,
+    "median_total_ms": 3877.7,
+    "p95_total_ms": 3877.7,
+    "priced_cases": 1,
+    "total_usd": "0.00248713"
+  },
+  "cases": {
+    "diag-hybrid-final-draft-and-operating-mode": {
+      "deltas": {},
+      "vector": {
+        "recall": 0.5,
+        "coverage": 0.5,
+        "sent": [
+          [
+            "diabetes-prediction-local-inference-and-explainability",
+            7,
+            9
+          ]
+        ],
+        "first": 1,
+        "status": "answered",
+        "citations": true,
+        "answer": "In the Support Desk flow, the reference-lookup tool contributes an unreviewed draft that is backed by source IDs and versions; if the evidence is insufficient, it returns an explicit evidence gap instead of a filled answer. [3]\n\nFor the Diabetes API, switching a HistGradientBoosting prediction from balanced to triage changes the decision threshold from 0.8871 to 0.3631. That can change the predicted label for the same input, but it does not change the underlying probability or its SHAP explanation. [1]"
+      },
+      "hybrid": {
+        "recall": 0.5,
+        "coverage": 0.5,
+        "sent": [
+          [
+            "diabetes-prediction-local-inference-and-explainability",
+            7,
+            9
+          ]
+        ],
+        "first": 1,
+        "status": "answered",
+        "citations": true,
+        "answer": "In Support Desk, lookup_references is the reference-lookup tool the agent uses to consult the authored boardlight-v1 pack, and it contributes source IDs and versions to the unreviewed draft; if evidence is insufficient, it instead returns an explicit evidence gap. [3]\n\nIn the Diabetes API, switching HistGradientBoosting from balanced to triage changes only the decision threshold: balanced uses 0.8871, while triage uses 0.3631. That can change the predicted label for the same scored input, but it does not change the probability or its SHAP explanation. [1] [2]"
+      }
+    }
+  }
+}

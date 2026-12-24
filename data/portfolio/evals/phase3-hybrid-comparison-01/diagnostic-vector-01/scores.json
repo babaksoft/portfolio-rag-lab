@@ -1,0 +1,37 @@
+{
+  "manifest_sha256": "7d485b5f28ccf0156471728dc24058f4d8dfe6ee90fb4041467617c37a2d1a0d",
+  "dataset_sha256": "88732912df1f08cc1188e838dcffb44fd9ca7f22fbddd86a69bb6e3cb1037e48",
+  "cases_sha256": "8268d9508ee231c577b56e10c89503aed26e1b92fbe02ae8b94d8f847ac54000",
+  "schema_version": 1,
+  "top_k": 5,
+  "case_count": 1,
+  "execution_errors": 0,
+  "recall_at_k": {
+    "numerator": 0.5,
+    "denominator": 1,
+    "mean": 0.5
+  },
+  "citation_validity": {
+    "numerator": 1.0,
+    "denominator": 1,
+    "mean": 1.0
+  },
+  "outcome_accuracy": {
+    "numerator": 1.0,
+    "denominator": 1,
+    "mean": 1.0
+  },
+  "cases": [
+    {
+      "case_id": "diag-hybrid-final-draft-and-operating-mode",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 2,
+      "covered_ranges": 1,
+      "recall_at_k": 0.5,
+      "citations_valid": true,
+      "outcome_correct": true
+    }
+  ]
+}
