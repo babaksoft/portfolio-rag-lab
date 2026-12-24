@@ -1,0 +1,32 @@
+{
+  "regression-vector-01": {
+    "covered": 53,
+    "reviewed": 87,
+    "expected_for_answerable_cases": 91
+  },
+  "regression-hybrid-01": {
+    "covered": 62,
+    "reviewed": 91,
+    "expected_for_answerable_cases": 91
+  },
+  "regression-vector-02": {
+    "covered": 49,
+    "reviewed": 87,
+    "expected_for_answerable_cases": 91
+  },
+  "regression-hybrid-02": {
+    "covered": 58,
+    "reviewed": 91,
+    "expected_for_answerable_cases": 91
+  },
+  "diagnostic-vector-01": {
+    "covered": 2,
+    "reviewed": 4,
+    "expected_for_answerable_cases": 4
+  },
+  "diagnostic-hybrid-01": {
+    "covered": 3,
+    "reviewed": 4,
+    "expected_for_answerable_cases": 4
+  }
+}

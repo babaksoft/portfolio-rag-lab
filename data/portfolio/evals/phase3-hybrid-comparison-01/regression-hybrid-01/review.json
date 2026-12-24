@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "manifest_sha256": "7cf9f5cf79fbb942fe55f21d61e21d3bd21dc9d2c0da7b548e69221e00492137",
+  "dataset_sha256": "5adf997d1e9c2fdb289d1c0704a8e83bb7f2316cd987382ba2209271dd2de2ff",
+  "cases_sha256": "cd400b17ab151dcd6fee532b7989b8312b06945dc2dc2a585dd5b4c206738184",
+  "cases": {
+    "chat-context-budget": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "not_covered"
+    },
+    "chat-summary-and-memory": {
+      "1": "not_covered",
+      "2": "not_covered",
+      "3": "covered"
+    },
+    "chat-memory-lifecycle": {
+      "1": "covered",
+      "2": "not_covered",
+      "3": "covered"
+    },
+    "characters-continuity-modes": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered"
+    },
+    "characters-evolution-acceptance": {
+      "1": "covered",
+      "2": "covered",
+      "3": "not_covered",
+      "4": "covered"
+    },
+    "characters-evolution-replay-and-correction": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered"
+    },
+    "diabetes-data-cleaning-and-splits": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered",
+      "5": "covered"
+    },
+    "diabetes-operating-points": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered"
+    },
+    "diabetes-mode-switch-and-shap": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "not_covered"
+    },
+    "diabetes-sagemaker-threshold-artifact": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "not_covered",
+      "4": "covered"
+    },
+    "celebrity-scratch-cnn-and-optimizer": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered",
+      "5": "not_covered"
+    },
+    "celebrity-regularization-tradeoffs": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered"
+    },
+    "celebrity-framework-and-transfer-learning": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "not_covered",
+      "4": "covered"
+    },
+    "support-desk-boardlight-account-scope": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "not_covered"
+    },
+    "support-desk-lookup-and-abstention": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered"
+    },
+    "support-desk-idempotency-and-linked-retry": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered",
+      "5": "covered"
+    },
+    "support-desk-boardlight-judge-disagreements": {
+      "1": "not_covered",
+      "2": "not_covered",
+      "3": "not_covered"
+    },
+    "lab-current-answer-path-and-agentic-plan": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered"
+    },
+    "lab-index-activation-and-rollback": {
+      "1": "covered",
+      "2": "not_covered",
+      "3": "not_covered",
+      "4": "covered",
+      "5": "covered"
+    },
+    "lab-evaluation-retrieval-versus-generation": {
+      "1": "covered",
+      "2": "not_covered",
+      "3": "not_covered"
+    },
+    "compare-google-sign-in-and-group-authorization": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered",
+      "5": "not_covered"
+    },
+    "compare-phoenix-failure-traces": {
+      "1": "not_covered",
+      "2": "covered",
+      "3": "not_covered",
+      "4": "not_covered"
+    },
+    "compare-dvc-and-mlflow-use": {
+      "1": "covered",
+      "2": "covered",
+      "3": "covered",
+      "4": "covered"
+    }
+  }
+}

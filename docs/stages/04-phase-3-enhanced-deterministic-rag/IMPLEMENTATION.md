@@ -135,3 +135,16 @@ In the expanded build's 74 excerpts, a local lexical-only check ranked the
 expected Diabetes passage first and the missing Celebrity Faces passage
 second for `compare-dvc-and-mlflow-use`. This measures lexical relevance
 before fusion.
+
+The [paired evaluation archive](../../../data/portfolio/evals/phase3-hybrid-comparison-01/README.md)
+contains two 27-case pairs, the held-out pair, and all six reports with
+offline scores, Ragas Faithfulness, and required-fact judgments. Hybrid
+recovered the missing Celebrity Faces passage and answered the DVC/MLflow
+question in both pairs. It also dropped one expected passage on the Phoenix
+tracing question in both pairs. Hybrid covered nine more required facts in
+each pair, and its mean Faithfulness was lower in each pair. The held-out
+case had equal coverage of annotated evidence.
+
+Keep vector as the default. The tested equal-weight hybrid configuration
+remains selectable for future comparisons because the DVC/MLflow gain
+repeated and the Phoenix evidence loss also repeated.

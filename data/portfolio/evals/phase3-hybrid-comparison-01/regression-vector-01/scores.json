@@ -1,0 +1,323 @@
+{
+  "manifest_sha256": "b28b90bbb3e314686b06b176a2809dacde28924f1346ba135bfff20c073d900d",
+  "dataset_sha256": "5adf997d1e9c2fdb289d1c0704a8e83bb7f2316cd987382ba2209271dd2de2ff",
+  "cases_sha256": "42fbb5c98c57d79eb4d76faa689690ab152a4974c8ba80bffb81d6209b11f89a",
+  "schema_version": 1,
+  "top_k": 5,
+  "case_count": 27,
+  "execution_errors": 0,
+  "recall_at_k": {
+    "numerator": 22.5,
+    "denominator": 23,
+    "mean": 0.9782608695652174
+  },
+  "citation_validity": {
+    "numerator": 22.0,
+    "denominator": 22,
+    "mean": 1.0
+  },
+  "outcome_accuracy": {
+    "numerator": 26.0,
+    "denominator": 27,
+    "mean": 0.9629629629629629
+  },
+  "cases": [
+    {
+      "case_id": "chat-context-budget",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "chat-summary-and-memory",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 2,
+      "covered_ranges": 2,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "chat-memory-lifecycle",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "characters-continuity-modes",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "characters-evolution-acceptance",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "characters-evolution-replay-and-correction",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 2,
+      "covered_ranges": 2,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "diabetes-data-cleaning-and-splits",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "diabetes-operating-points",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "diabetes-mode-switch-and-shap",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "diabetes-sagemaker-threshold-artifact",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "celebrity-scratch-cnn-and-optimizer",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "celebrity-regularization-tradeoffs",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "celebrity-framework-and-transfer-learning",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 2,
+      "covered_ranges": 2,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "support-desk-boardlight-account-scope",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 2,
+      "covered_ranges": 2,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "support-desk-lookup-and-abstention",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "support-desk-idempotency-and-linked-retry",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 2,
+      "covered_ranges": 2,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "support-desk-boardlight-judge-disagreements",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "lab-current-answer-path-and-agentic-plan",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 2,
+      "covered_ranges": 2,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "lab-index-activation-and-rollback",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 1,
+      "covered_ranges": 1,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "lab-evaluation-retrieval-versus-generation",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 2,
+      "covered_ranges": 2,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "compare-google-sign-in-and-group-authorization",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 2,
+      "covered_ranges": 2,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "compare-phoenix-failure-traces",
+      "expected_status": "answered",
+      "actual_status": "answered",
+      "error_code": null,
+      "expected_ranges": 3,
+      "covered_ranges": 3,
+      "recall_at_k": 1.0,
+      "citations_valid": true,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "compare-dvc-and-mlflow-use",
+      "expected_status": "answered",
+      "actual_status": "abstained",
+      "error_code": null,
+      "expected_ranges": 2,
+      "covered_ranges": 1,
+      "recall_at_k": 0.5,
+      "citations_valid": null,
+      "outcome_correct": false
+    },
+    {
+      "case_id": "boardlight-refund-window",
+      "expected_status": "abstained",
+      "actual_status": "abstained",
+      "error_code": null,
+      "expected_ranges": 0,
+      "covered_ranges": null,
+      "recall_at_k": null,
+      "citations_valid": null,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "characters-standalone-release-date",
+      "expected_status": "abstained",
+      "actual_status": "abstained",
+      "error_code": null,
+      "expected_ranges": 0,
+      "covered_ranges": null,
+      "recall_at_k": null,
+      "citations_valid": null,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "celebrity-pretrained-held-out-accuracy",
+      "expected_status": "abstained",
+      "actual_status": "abstained",
+      "error_code": null,
+      "expected_ranges": 0,
+      "covered_ranges": null,
+      "recall_at_k": null,
+      "citations_valid": null,
+      "outcome_correct": true
+    },
+    {
+      "case_id": "diabetes-live-sagemaker-endpoint-url",
+      "expected_status": "abstained",
+      "actual_status": "abstained",
+      "error_code": null,
+      "expected_ranges": 0,
+      "covered_ranges": null,
+      "recall_at_k": null,
+      "citations_valid": null,
+      "outcome_correct": true
+    }
+  ]
+}
