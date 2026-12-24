@@ -198,7 +198,7 @@ class AnswerExecution(BaseModel):
         top_k:
             Maximum number of requested hits.
         ranked_evidence:
-            Retrieved excerpts with distances in rank order, if retrieval finished.
+            Retrieved excerpts with available scores, if retrieval finished.
         sent_evidence:
             Exact excerpts submitted to generation, ordered by one-based citation ID.
             None means submission metadata is unavailable.

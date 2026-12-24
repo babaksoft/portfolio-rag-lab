@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "corpus_version": "b970c4c8252e76d8df74770bac93b52c379a2f46b7a2bbf6b30673f53bb93cda",
+  "cases": [
+    {
+      "case_id": "diag-hybrid-final-draft-and-operating-mode",
+      "question": "Support Desk and Diabetes Prediction both pair Streamlit with FastAPI. What does lookup_references contribute to the Support Desk draft, and what changes when the Diabetes API switches a HistGradientBoosting prediction from balanced to triage?",
+      "expected_outcome": "answer",
+      "required_facts": [
+        "Support Desk's lookup_references supplies the agent with versioned Boardlight v1 documentation for an unreviewed guidance draft with evidence.",
+        "The Diabetes API uses the same frozen HistGradientBoosting model in both modes.",
+        "The probability threshold changes from 0.8871 in balanced mode to 0.3631 in triage mode.",
+        "The threshold can change the predicted label for the same input while leaving the estimated probability and its SHAP explanation unchanged."
+      ],
+      "expected_evidence": [
+        {
+          "source_id": "support-desk-answer-path-and-persistence",
+          "start_line": 6,
+          "end_line": 6
+        },
+        {
+          "source_id": "diabetes-prediction-local-inference-and-explainability",
+          "start_line": 7,
+          "end_line": 9
+        }
+      ]
+    }
+  ]
+}

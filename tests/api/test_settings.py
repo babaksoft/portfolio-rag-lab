@@ -20,10 +20,33 @@ def test_retrieval_strategy_is_validated_at_startup(
     assert ApiSettings().retrieval_configuration.model_dump() == {
         "strategy": "vector",
         "top_k": 5,
+        "hybrid": None,
     }
 
     monkeypatch.setenv("PORTFOLIO_RAG_API_RETRIEVAL_STRATEGY", "unknown")
     with pytest.raises(ValidationError, match="retrieval_strategy"):
+        ApiSettings()
+
+
+def test_hybrid_settings_are_configurable_at_startup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Resolve hybrid parameters and reject out-of-range values at startup.
+
+    Args:
+        monkeypatch:
+            Fixture that restores the process environment.
+    """
+    monkeypatch.setenv("PORTFOLIO_RAG_API_RETRIEVAL_STRATEGY", "hybrid")
+    monkeypatch.setenv("PORTFOLIO_RAG_API_RETRIEVAL_LEXICAL_WEIGHT", "0.75")
+    monkeypatch.setenv("PORTFOLIO_RAG_API_RETRIEVAL_CANDIDATE_DEPTH", "20")
+    hybrid = ApiSettings().retrieval_configuration.hybrid
+    assert hybrid is not None
+    assert hybrid.lexical_weight == 0.75
+    assert hybrid.candidate_depth == 20
+
+    monkeypatch.setenv("PORTFOLIO_RAG_API_RETRIEVAL_LEXICAL_WEIGHT", "1")
+    with pytest.raises(ValidationError, match="retrieval_lexical_weight"):
         ApiSettings()
 
 

@@ -6,7 +6,11 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from portfolio_rag.application import (
+    DEFAULT_HYBRID_RETRIEVAL_CONFIGURATION,
     DEFAULT_RETRIEVAL_CONFIGURATION,
+    DEFAULT_TOP_K,
+    MAX_TOP_K,
+    HybridRetrievalConfiguration,
     RetrievalConfiguration,
     RetrievalStrategy,
 )
@@ -54,6 +58,10 @@ class ApiSettings(BaseSettings):
             Optional OpenAI credential for serving portfolio messages.
         retrieval_strategy:
             Ranking strategy used by the API and local benchmark.
+        retrieval_lexical_weight:
+            Lexical share of weighted reciprocal rank fusion in hybrid mode.
+        retrieval_candidate_depth:
+            Maximum results per branch before fusion in hybrid mode.
         metrics_enabled:
             Whether the API serves the local Prometheus scrape endpoint.
         log_level:
@@ -175,6 +183,18 @@ class ApiSettings(BaseSettings):
         default=DEFAULT_RETRIEVAL_CONFIGURATION.strategy,
         description="Ranking strategy for the single-turn answer path.",
     )
+    retrieval_lexical_weight: float = Field(
+        default=DEFAULT_HYBRID_RETRIEVAL_CONFIGURATION.lexical_weight,
+        gt=0,
+        lt=1,
+        description="Lexical share of weighted reciprocal rank fusion.",
+    )
+    retrieval_candidate_depth: int = Field(
+        default=DEFAULT_HYBRID_RETRIEVAL_CONFIGURATION.candidate_depth,
+        ge=DEFAULT_TOP_K,
+        le=MAX_TOP_K,
+        description="Maximum results per branch before hybrid fusion.",
+    )
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
         default="INFO",
         description="Minimum severity emitted by application structured logging.",
@@ -191,7 +211,13 @@ class ApiSettings(BaseSettings):
         Returns:
             Validated application settings used by the API and benchmark.
         """
-        return RetrievalConfiguration(strategy=self.retrieval_strategy)
+        hybrid = None
+        if self.retrieval_strategy == "hybrid":
+            hybrid = HybridRetrievalConfiguration(
+                lexical_weight=self.retrieval_lexical_weight,
+                candidate_depth=self.retrieval_candidate_depth,
+            )
+        return RetrievalConfiguration(strategy=self.retrieval_strategy, hybrid=hybrid)
 
     @model_validator(mode="after")
     def validate_authentication_configuration(self) -> Self:

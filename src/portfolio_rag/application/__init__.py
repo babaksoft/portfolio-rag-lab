@@ -26,12 +26,14 @@ from portfolio_rag.application.identity import (
     SigningKeyError,
 )
 from portfolio_rag.application.retrieval import (
+    DEFAULT_HYBRID_RETRIEVAL_CONFIGURATION,
     DEFAULT_RETRIEVAL_CONFIGURATION,
     DEFAULT_TOP_K,
     EMBEDDING_DIMENSIONS,
     MAX_TOP_K,
     Embedder,
     EvidenceChunk,
+    HybridRetrievalConfiguration,
     IndexSpecification,
     InvalidQueryEmbeddingError,
     QueryEmbedding,
@@ -44,6 +46,7 @@ from portfolio_rag.application.retrieval import (
 )
 
 __all__ = [
+    "DEFAULT_HYBRID_RETRIEVAL_CONFIGURATION",
     "DEFAULT_RETRIEVAL_CONFIGURATION",
     "DEFAULT_TOP_K",
     "EMBEDDING_DIMENSIONS",
@@ -64,6 +67,7 @@ __all__ = [
     "FaithfulnessJudgeError",
     "GeneratedAnswer",
     "GenerationAttempt",
+    "HybridRetrievalConfiguration",
     "IdentityResolver",
     "IdentityVerifier",
     "IndexSpecification",
