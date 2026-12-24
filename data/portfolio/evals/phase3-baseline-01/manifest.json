@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "state": "complete",
+  "started_at": "2026-12-24T14:48:57.969194Z",
+  "finished_at": "2026-12-24T14:50:10.064785Z",
+  "revision": "baced88aadf6fdae2c8a289fc623d01b53b9bb77",
+  "dirty": false,
+  "dataset_sha256": "5adf997d1e9c2fdb289d1c0704a8e83bb7f2316cd987382ba2209271dd2de2ff",
+  "index_id": "a7dca16f6c66f2250d30c9a37dcd5e5c6f5df3beff6cbaa9b0fd07470b4b87b0",
+  "index": {
+    "corpus_version": "b970c4c8252e76d8df74770bac93b52c379a2f46b7a2bbf6b30673f53bb93cda",
+    "chunking_revision": "llamaindex-markdown-headings-v1",
+    "embedding_model": "openai/text-embedding-3-small",
+    "embedding_dimensions": 1536
+  },
+  "top_k": 5,
+  "retrieval": {
+    "strategy": "vector",
+    "top_k": 5
+  },
+  "pricing": {
+    "as_of": "2026-12-11",
+    "source": "OpenAI standard API rates in USD per million tokens. Generation input uses the uncached rate. https://developers.openai.com/api/docs/models/text-embedding-3-small and https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+    "embedding_model": "openai/text-embedding-3-small",
+    "generation_model": "gpt-5.4-mini-2026-03-17",
+    "embedding_input": "0.02",
+    "generation_input": "0.75",
+    "generation_output": "4.50"
+  },
+  "case_count": 27,
+  "execution_errors": 0
+}

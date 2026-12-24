@@ -1,0 +1,151 @@
+{
+  "manifest_sha256": "c411378690dc68c1c4166bc37604833fba30fa634edda49a6934d84a53f48623",
+  "dataset_sha256": "5adf997d1e9c2fdb289d1c0704a8e83bb7f2316cd987382ba2209271dd2de2ff",
+  "cases_sha256": "783844bf65ac3a0ca267b586370d54752f555c81f95dd67ea910e3036876f4f8",
+  "schema_version": 1,
+  "judge": {
+    "model": "gpt-5.4-mini-2026-03-17",
+    "provider": "openai",
+    "ragas_version": "0.4.4",
+    "max_output_tokens": 4096
+  },
+  "cases": [
+    {
+      "case_id": "chat-context-budget",
+      "status": "scored",
+      "score": 0.9285714285714286
+    },
+    {
+      "case_id": "chat-summary-and-memory",
+      "status": "scored",
+      "score": 0.9230769230769231
+    },
+    {
+      "case_id": "chat-memory-lifecycle",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "characters-continuity-modes",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "characters-evolution-acceptance",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "characters-evolution-replay-and-correction",
+      "status": "scored",
+      "score": 0.9473684210526315
+    },
+    {
+      "case_id": "diabetes-data-cleaning-and-splits",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "diabetes-operating-points",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "diabetes-mode-switch-and-shap",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "diabetes-sagemaker-threshold-artifact",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "celebrity-scratch-cnn-and-optimizer",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "celebrity-regularization-tradeoffs",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "celebrity-framework-and-transfer-learning",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "support-desk-boardlight-account-scope",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "support-desk-lookup-and-abstention",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "support-desk-idempotency-and-linked-retry",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "support-desk-boardlight-judge-disagreements",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "lab-current-answer-path-and-agentic-plan",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "lab-index-activation-and-rollback",
+      "status": "scored",
+      "score": 0.8888888888888888
+    },
+    {
+      "case_id": "lab-evaluation-retrieval-versus-generation",
+      "status": "scored",
+      "score": 0.9
+    },
+    {
+      "case_id": "compare-google-sign-in-and-group-authorization",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "compare-phoenix-failure-traces",
+      "status": "scored",
+      "score": 1.0
+    },
+    {
+      "case_id": "compare-dvc-and-mlflow-use",
+      "status": "abstained",
+      "score": null
+    },
+    {
+      "case_id": "boardlight-refund-window",
+      "status": "abstained",
+      "score": null
+    },
+    {
+      "case_id": "characters-standalone-release-date",
+      "status": "abstained",
+      "score": null
+    },
+    {
+      "case_id": "celebrity-pretrained-held-out-accuracy",
+      "status": "abstained",
+      "score": null
+    },
+    {
+      "case_id": "diabetes-live-sagemaker-endpoint-url",
+      "status": "abstained",
+      "score": null
+    }
+  ],
+  "scored_count": 22,
+  "mean": 0.981268439163176
+}
