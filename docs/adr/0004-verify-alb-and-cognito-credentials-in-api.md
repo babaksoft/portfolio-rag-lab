@@ -9,8 +9,7 @@ Production uses an Application Load Balancer in front of Streamlit and a
 task-local FastAPI process. The load balancer can complete Cognito
 authentication and signs the user claims that it forwards, but its assertion
 contains user-info claims rather than Cognito's token-only group claims.
-Authorization must use the `reviewers` Cognito group, and neither Streamlit
-state nor unsigned identity headers are an acceptable backend trust boundary.
+Authorization uses Cognito groups verified by FastAPI.
 
 ## Decision
 
@@ -20,8 +19,11 @@ Streamlit forwards both `x-amzn-oidc-data` and
 FastAPI verifies the ALB assertion's ES256 signature, signer ARN, client ID,
 expiry, and subject. It separately verifies the Cognito access token's RS256
 signature, issuer, client ID, token use, expiry, and subject. The subjects must
-match, and the access token must contain the `reviewers` group before FastAPI
-resolves the subject to an application-owned identity.
+match. FastAPI carries the access token's verified groups into the request
+principal. Chat requires the configured reviewer group, which defaults to
+`reviewers`, before FastAPI resolves the subject to an application-owned
+identity. Diagnostic reads require `operators`. Task-local
+`GET /v1/auth/capabilities` reports both permissions for navigation.
 
 The `/auth/logout` listener rule is the only public route forwarded directly to
 FastAPI. It expires all possible ALB session-cookie shards and redirects through
@@ -38,8 +40,9 @@ FastAPI-owned.
   endpoints; key rotation does not require application deployment.
 - Every protected UI-to-API call carries two credentials over task-local HTTP.
   They must never be logged or persisted.
-- Local development explicitly disables authentication. Production startup
-  requires every signer and issuer trust anchor.
+- Local development can simulate reviewer, operator, or both roles with
+  authentication disabled. Production startup requires every signer and issuer
+  trust anchor.
 - Changing the ALB, user pool, or app client requires updating the ECS task
   configuration before the replacement task can authorize requests.
 

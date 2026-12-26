@@ -130,11 +130,11 @@ and a failed diagnostics write preserves the normal API outcome.
 and enforce group membership in FastAPI. Require `reviewers` for chat and
 `operators` for diagnostics. Expose API-verified capabilities for Streamlit
 navigation. Add a server-side local development setting that can simulate
-either role and defaults to reviewer.
+reviewer, operator, or both roles and defaults to reviewer.
 
 **Verification and completion** — Cover missing and invalid credentials,
 reviewer-only and operator-only principals, and an account in both groups.
-Verify both local roles and confirm the local setting cannot grant access in
+Verify all local role options and confirm the local setting cannot grant access in
 Cognito mode.
 
 ## Slice 6 — Serve attempt summaries and details

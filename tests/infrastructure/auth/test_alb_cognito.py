@@ -14,7 +14,6 @@ from jwt.algorithms import RSAAlgorithm
 
 from portfolio_rag.application import (
     AuthenticationError,
-    AuthorizationError,
     SigningKeyError,
 )
 from portfolio_rag.infrastructure.auth import AlbCognitoIdentityVerifier
@@ -63,7 +62,7 @@ def _fail_signing_key_request(request: httpx.Request) -> httpx.Response:
 
 
 def _credentials(
-    groups: list[str],
+    groups: object,
     *,
     email_verified: bool | str = True,
     alb_response: httpx.Response | None = None,
@@ -73,7 +72,7 @@ def _credentials(
 
     Args:
         groups:
-            Cognito group claims to include in the access token.
+            Cognito group claim, or None to omit it from the access token.
         email_verified:
             Value to include as the assertion's email verification claim.
         alb_response:
@@ -116,7 +115,7 @@ def _credentials(
             "iss": f"https://cognito-idp.{REGION}.amazonaws.com/{POOL_ID}",
             "client_id": CLIENT_ID,
             "token_use": "access",
-            "cognito:groups": groups,
+            **({"cognito:groups": groups} if groups is not None else {}),
             "exp": now + 300,
         },
         cognito_private_key,
@@ -134,40 +133,67 @@ def _credentials(
 
 
 def _verifier(transport: httpx.MockTransport) -> AlbCognitoIdentityVerifier:
-    """Build a reviewer-only verifier that fetches keys through the mock transport.
+    """Build a verifier that fetches keys through the mock transport.
 
     Args:
         transport:
             Mock transport supplying key lookup responses.
 
     Returns:
-        Verifier configured with the synthetic ALB, user pool, app client, and group.
+        Verifier configured with the synthetic ALB, user pool, and app client.
     """
     return AlbCognitoIdentityVerifier(
         region=REGION,
         load_balancer_arn=ALB_ARN,
         user_pool_id=POOL_ID,
         client_id=CLIENT_ID,
-        required_group="reviewers",
         transport=transport,
     )
 
 
-def test_verifies_matching_reviewer_credentials() -> None:
-    """Verify that matching signed credentials yield a reviewer principal."""
-    assertion, access_token, transport = _credentials(["reviewers"])
+@pytest.mark.parametrize(
+    ("groups", "expected_groups"),
+    [
+        (["reviewers"], {"reviewers"}),
+        (["operators"], {"operators"}),
+        (
+            ["reviewers", "operators", "other-group"],
+            {"reviewers", "operators", "other-group"},
+        ),
+        (None, set()),
+    ],
+)
+def test_verifies_matching_credentials_and_carries_groups(
+    groups: list[str] | None, expected_groups: set[str]
+) -> None:
+    """Return all memberships from a valid access token.
+
+    Args:
+        groups:
+            Signed groups claim or None to omit the claim.
+        expected_groups:
+            Memberships expected on the resulting principal.
+    """
+    assertion, access_token, transport = _credentials(groups)
 
     principal = asyncio.run(_verifier(transport).verify(assertion, access_token))
 
     assert principal.external_subject == "11111111-2222-3333-4444-555555555555"
     assert principal.email == "reviewer@example.com"
+    assert principal.groups == expected_groups
 
 
-def test_rejects_verified_principal_outside_reviewers() -> None:
-    """Verify that a verified principal needs reviewer group membership."""
-    assertion, access_token, transport = _credentials(["other-group"])
+@pytest.mark.parametrize("groups", ["operators", ["reviewers", 123], [""]])
+def test_rejects_malformed_group_claim(groups: object) -> None:
+    """Reject malformed signed group claims.
 
-    with pytest.raises(AuthorizationError):
+    Args:
+        groups:
+            Malformed value in the signed access token.
+    """
+    assertion, access_token, transport = _credentials(groups)
+
+    with pytest.raises(AuthenticationError, match="group claim is invalid"):
         asyncio.run(_verifier(transport).verify(assertion, access_token))
 
 

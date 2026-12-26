@@ -20,7 +20,6 @@ from portfolio_rag.application.faithfulness import (
 )
 from portfolio_rag.application.identity import (
     AuthenticationError,
-    AuthorizationError,
     IdentityResolver,
     IdentityVerifier,
     SigningKeyError,
@@ -61,7 +60,6 @@ __all__ = [
     "AnswerMessageResult",
     "AnswerStatus",
     "AuthenticationError",
-    "AuthorizationError",
     "Embedder",
     "EvidenceChunk",
     "FaithfulnessJudge",

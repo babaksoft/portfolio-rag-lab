@@ -15,7 +15,6 @@ SOURCE = Path(__file__).resolve().parents[1] / "src" / PACKAGE
 APPLICATION_CONTRACTS = (
     "portfolio_rag.application.identity",
     "portfolio_rag.application.AuthenticationError",
-    "portfolio_rag.application.AuthorizationError",
     "portfolio_rag.application.IdentityResolver",
     "portfolio_rag.application.IdentityVerifier",
     "portfolio_rag.application.SigningKeyError",

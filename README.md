@@ -53,6 +53,12 @@ launch date exercises abstention. API liveness and database readiness are
 available at `/health/live` and `/health/ready`. Streamlit exposes its process
 health at `/_stcore/health`.
 
+The local API defaults to reviewer access. Set
+`PORTFOLIO_RAG_API_LOCAL_ROLE=operator` for diagnostics access or
+`PORTFOLIO_RAG_API_LOCAL_ROLE=both` for chat and diagnostics access. The
+setting works in native runs and Compose when authentication is disabled.
+Check the effective permissions at `GET /v1/auth/capabilities`.
+
 To trace native runs, start Phoenix alongside the database and set
 `PORTFOLIO_RAG_TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces` in the local
 `.env` or in both process environments before starting the API and Streamlit.

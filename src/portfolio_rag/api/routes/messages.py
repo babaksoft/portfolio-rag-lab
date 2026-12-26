@@ -12,7 +12,7 @@ from fastapi.routing import APIRoute
 from portfolio_rag.api.correlation import get_correlation_id
 from portfolio_rag.api.dependencies import (
     get_answer_message_service,
-    get_current_identity,
+    get_reviewer_identity,
 )
 from portfolio_rag.api.models import ErrorResponse, MessageRequest, MessageResponse
 from portfolio_rag.application import AnswerError, AnswerExecution
@@ -166,7 +166,7 @@ async def answer_message(
     service: Annotated[
         AnswerMessageService | None, Depends(get_answer_message_service)
     ],
-    identity: Annotated[Identity, Depends(get_current_identity)],
+    identity: Annotated[Identity, Depends(get_reviewer_identity)],
 ) -> MessageResponse:
     """Validate and answer one message through the application service.
 

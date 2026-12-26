@@ -1,18 +1,43 @@
-"""Browser authentication-session routes."""
+"""Authentication-session and capability discovery routes."""
 
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import RedirectResponse
 
-from portfolio_rag.api.dependencies import get_api_settings
+from portfolio_rag.api.dependencies import get_api_settings, get_current_capabilities
+from portfolio_rag.api.models import CapabilitiesResponse, ErrorResponse
 from portfolio_rag.api.settings import ApiSettings
 
-router = APIRouter(prefix="/auth", tags=["authentication"])
+router = APIRouter(tags=["authentication"])
 
 
-@router.get("/logout", include_in_schema=False)
+@router.get(
+    "/v1/auth/capabilities",
+    response_model=CapabilitiesResponse,
+    responses={401: {"model": ErrorResponse}},
+)
+async def get_capabilities(
+    response: Response,
+    capabilities: Annotated[CapabilitiesResponse, Depends(get_current_capabilities)],
+) -> CapabilitiesResponse:
+    """Return the capabilities FastAPI verified for this request.
+
+    Args:
+        response:
+            HTTP response used to disable caching of per-principal capabilities.
+        capabilities:
+            Capabilities derived from the authenticated request.
+
+    Returns:
+        Flags that the UI can use to offer navigation.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    return capabilities
+
+
+@router.get("/auth/logout", include_in_schema=False)
 async def logout(
     settings: Annotated[ApiSettings, Depends(get_api_settings)],
 ) -> RedirectResponse:

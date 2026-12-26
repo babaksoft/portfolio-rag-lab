@@ -173,7 +173,6 @@ def create_app(
                 load_balancer_arn=api_settings.alb_arn,
                 user_pool_id=api_settings.cognito_user_pool_id,
                 client_id=api_settings.cognito_client_id,
-                required_group=api_settings.authorized_group,
             )
         if identity_resolver is None:
             if database is None:
