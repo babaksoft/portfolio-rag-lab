@@ -74,6 +74,7 @@ DEPENDENCIES = {
     "infrastructure": (
         "portfolio_rag.domain",
         *APPLICATION_CONTRACTS,
+        "portfolio_rag.application.QaAttempt",
         "portfolio_rag.application.services.GenerationResponse",
         "portfolio_rag.validation",
         *OBSERVABILITY_HELPERS,

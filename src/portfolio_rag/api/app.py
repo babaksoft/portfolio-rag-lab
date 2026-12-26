@@ -18,7 +18,10 @@ from portfolio_rag.api.readiness import ReadinessProbe
 from portfolio_rag.api.routes import auth_router, health_router, messages_router
 from portfolio_rag.api.settings import ApiSettings
 from portfolio_rag.application import IdentityResolver, IdentityVerifier
-from portfolio_rag.application.services import AnswerMessageService
+from portfolio_rag.application.services import (
+    AnswerMessageService,
+    RecordQaAttemptService,
+)
 
 
 def build_app(
@@ -30,6 +33,7 @@ def build_app(
     identity_resolver: IdentityResolver | None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]],
     tracer: Tracer | None = None,
+    record_qa_attempt_service: RecordQaAttemptService | None = None,
 ) -> FastAPI:
     """Register the HTTP boundary with its supplied dependencies.
 
@@ -48,6 +52,8 @@ def build_app(
             Context manager for the process-owned dependencies.
         tracer:
             Process tracer used for message requests, if configured.
+        record_qa_attempt_service:
+            Optional writer for classified live answer executions.
 
     Returns:
         Configured FastAPI application.
@@ -60,6 +66,7 @@ def build_app(
 
     application.state.settings = settings
     application.state.answer_message_service = answer_message_service
+    application.state.record_qa_attempt_service = record_qa_attempt_service
     application.state.readiness_probe = readiness_probe
     application.state.identity_verifier = identity_verifier
     application.state.identity_resolver = identity_resolver

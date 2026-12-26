@@ -8,6 +8,7 @@ from portfolio_rag.application.retrieval import (
     EvidenceChunk,
     IndexSpecification,
     RankedEvidence,
+    RetrievalConfiguration,
 )
 
 AnswerStatus = Literal["answered", "abstained"]
@@ -197,6 +198,10 @@ class AnswerExecution(BaseModel):
             Selected index specification, if known.
         top_k:
             Maximum number of requested hits.
+        retrieval_configuration:
+            Effective retrieval settings, absent in older evaluation records.
+        proposal:
+            Parsed provider proposal before citation checks, if received.
         ranked_evidence:
             Retrieved excerpts with available scores, if retrieval finished.
         sent_evidence:
@@ -226,6 +231,12 @@ class AnswerExecution(BaseModel):
 
     index: IndexSpecification | None = Field(description="Selected index, if known.")
     top_k: int = Field(ge=1, description="Maximum number of requested hits.")
+    retrieval_configuration: RetrievalConfiguration | None = Field(
+        default=None, description="Effective retrieval settings, null in older records."
+    )
+    proposal: ProposedAnswer | None = Field(
+        default=None, description="Parsed provider proposal, null if unavailable."
+    )
     ranked_evidence: tuple[RankedEvidence, ...] | None = Field(
         description="Ranked hits, or null if retrieval did not finish."
     )

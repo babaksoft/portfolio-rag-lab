@@ -8,7 +8,7 @@ uv sync --locked
 uv run ruff format --check .
 uv run ruff check .
 uv run mypy
-uv run pytest
+uv run pytest -m "not integration"
 
 echo
 echo "All tools and tests are green."

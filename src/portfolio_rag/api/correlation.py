@@ -66,15 +66,16 @@ async def propagate_correlation_id(
             if tracer is not None
             else None,
         ) as span:
+            span_context = span.get_span_context()
+            if span_context.is_valid:
+                trace_id = f"{span_context.trace_id:032x}"
+            request.state.trace_id = trace_id
             response = await _dispatch(request, call_next, correlation_id)
             elapsed = perf_counter() - started_at
             outcome = "success" if response.status_code < 400 else "failure"
             error_code: str | None = getattr(request.state, "message_error_code", None)
             span.set_attribute("http.response.status_code", response.status_code)
             record_span_outcome(span, outcome, error_code=error_code)
-            span_context = span.get_span_context()
-            if span_context.is_valid:
-                trace_id = f"{span_context.trace_id:032x}"
     finally:
         reset_correlation_id(token)
 

@@ -148,3 +148,33 @@ case had equal coverage of annotated evidence.
 Keep vector as the default. The tested equal-weight hybrid configuration
 remains selectable for future comparisons because the DVC/MLflow gain
 repeated and the Phoenix evidence loss also repeated.
+
+## Slice 4 — Persist single-turn Q&A attempts
+
+Migration `20261226_05` adds `qa_attempts` and `qa_retrieval_hits`. The
+live API records classified executions with an application-generated UUID,
+the original question, outcome, served answer and citation ranks, parsed
+provider proposal when available, and the captured settings, timings and
+usage. One-based hit ranks match the request's citation IDs. The rows snapshot
+the ranked excerpts and their source locations, scores, and submission state.
+The snapshots survive changes to the active index. Attempts have request and
+trace identifiers when available and carry no reviewer identity.
+
+The API tries one atomic write after determining the HTTP outcome. The
+deadline is 250 ms, shortened when the request nears its 20-second limit.
+The API returns the original outcome if the write fails. The structured
+`qa_attempt_write_failed` event carries the request correlation ID and a
+bounded reason. Revisit the 250 ms cap if `qa_write_timeout` warnings recur
+under normal Docker execution. Questions, proposals, and excerpts remain in
+PostgreSQL. An API lifespan task removes attempts at least 30 days old at
+startup and hourly, and PostgreSQL deletes the associated hits in the same
+transaction. Benchmark runs and requests interrupted before classification
+create no live attempt rows.
+
+Verified on disposable Docker PostgreSQL/pgvector with fake inference
+providers. The API persisted a cited answer, a model abstention, and an
+invalid-citation failure with the rejected proposal. A hit constraint
+violation rolled back the attempt and preserved the normal response.
+The retention check removed an expired attempt and its hits. Alembic
+upgraded, downgraded and reapplied the revision, and detected no schema drift.
+`./scripts/quality.sh` passed all 126 tests, including integration tests.

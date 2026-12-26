@@ -200,6 +200,13 @@ async def test_captures_answer_execution(
     (capture,) = captures
     assert capture.index == (None if scenario == "no_index" else index)
     assert capture.top_k == 5
+    assert capture.retrieval_configuration == RetrievalConfiguration()
+    if scenario == "unsent_citation":
+        assert capture.proposal == ProposedAnswer(
+            status="answered", claims=(ProposedClaim(text="Claim", chunk_ids=(2,)),)
+        )
+    if scenario in {"invalid_answer", "no_excerpt_fit", "no_hits", "no_index"}:
+        assert capture.proposal is None
     assert capture.ranked_evidence == (
         None if scenario in {"no_index", "embedding_failure"} else evidence
     )

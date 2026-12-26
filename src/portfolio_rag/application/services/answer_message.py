@@ -14,11 +14,13 @@ from portfolio_rag.application.answers import (
     AnswerMessageResult,
     GeneratedAnswer,
     GenerationAttempt,
+    ProposedAnswer,
 )
 from portfolio_rag.application.retrieval import (
     IndexSpecification,
     InvalidQueryEmbeddingError,
     RankedEvidence,
+    RetrievalConfiguration,
     RetrievalIndexUnavailableError,
     RetrievalResult,
 )
@@ -70,7 +72,7 @@ class AnswerMessageService:
             AnswerError:
                 The index is unavailable, a provider failed, or its answer is invalid.
         """
-        record = _AnswerExecutionRecorder(capture, self._retrieval.configuration.top_k)
+        record = _AnswerExecutionRecorder(capture, self._retrieval.configuration)
         try:
             retrieval = await self._retrieve(
                 message, index_id, record if capture is not None else None
@@ -80,7 +82,7 @@ class AnswerMessageService:
                 record.generation_started()
                 excerpts = tuple(item.chunk.text for item in retrieval.evidence)
                 generated = await self._generator.generate(message, excerpts)
-                record.generation_completed(generated.attempt)
+                record.generation_completed(generated)
                 result = _resolve_answer(retrieval, generated)
             else:
                 result = _abstain()
@@ -135,24 +137,27 @@ class _AnswerExecutionRecorder:
     """Collect timing and evidence for one answer service call."""
 
     def __init__(
-        self, capture: Callable[[AnswerExecution], None] | None, top_k: int
+        self,
+        capture: Callable[[AnswerExecution], None] | None,
+        configuration: RetrievalConfiguration,
     ) -> None:
         """Start recording an answer execution.
 
         Args:
             capture:
                 Optional callback receiving the execution at the end of the call.
-            top_k:
-                Configured retrieval cutoff for this answer.
+            configuration:
+                Effective retrieval settings for this answer.
         """
         self._started: float = perf_counter()
         self._callback: Callable[[AnswerExecution], None] | None = capture
-        self._top_k: int = top_k
+        self._configuration: RetrievalConfiguration = configuration
         self._index: IndexSpecification | None = None
         self._query_input_tokens: int | None = None
         self._ranked_evidence: tuple[RankedEvidence, ...] | None = None
         self._retrieval_finished: float | None = None
         self._generation: GenerationAttempt | None = None
+        self._proposal: ProposedAnswer | None = None
         self._generation_started: float | None = None
         self._generation_finished: float | None = None
 
@@ -189,15 +194,17 @@ class _AnswerExecutionRecorder:
         """Record the generation start time."""
         self._generation_started = perf_counter()
 
-    def generation_completed(self, attempt: GenerationAttempt) -> None:
-        """Retain generation metadata before citation resolution.
+    def generation_completed(self, generated: GeneratedAnswer) -> None:
+        """Retain the provider proposal and usage before citation resolution.
 
         Args:
-            attempt:
-                Evidence selection and available provider usage.
+            generated:
+                Proposal with evidence selection and provider usage.
         """
         self._generation_finished = perf_counter()
-        self._generation = attempt
+        self._generation = generated.attempt
+        if generated.attempt.excerpt_count:
+            self._proposal = generated.proposal
 
     def capture_result(self, result: AnswerMessageResult) -> None:
         """Deliver the execution for a completed answer.
@@ -246,7 +253,9 @@ class _AnswerExecutionRecorder:
         self._callback(
             AnswerExecution(
                 index=self._index,
-                top_k=self._top_k,
+                top_k=self._configuration.top_k,
+                retrieval_configuration=self._configuration,
+                proposal=self._proposal,
                 ranked_evidence=self._ranked_evidence,
                 sent_evidence=self._sent_evidence(),
                 generation=self._generation,
