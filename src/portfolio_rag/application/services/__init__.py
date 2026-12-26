@@ -14,6 +14,7 @@ from portfolio_rag.application.services.generate_corpus_summary import (
     GenerateCorpusSummaryService,
     GenerationResponse,
 )
+from portfolio_rag.application.services.record_qa_attempt import RecordQaAttemptService
 from portfolio_rag.application.services.resolve_identity import ResolveIdentityService
 from portfolio_rag.application.services.retrieve_evidence import RetrieveEvidenceService
 from portfolio_rag.application.services.run_evaluation import RunEvaluationService
@@ -37,6 +38,7 @@ __all__ = [
     "FaithfulnessCaseScore",
     "GenerateCorpusSummaryService",
     "GenerationResponse",
+    "RecordQaAttemptService",
     "ResolveIdentityService",
     "RetrieveEvidenceService",
     "RunEvaluationService",

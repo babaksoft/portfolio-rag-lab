@@ -25,6 +25,7 @@ from portfolio_rag.application.identity import (
     IdentityVerifier,
     SigningKeyError,
 )
+from portfolio_rag.application.qa_attempts import QaAttempt, QaAttemptRepository
 from portfolio_rag.application.retrieval import (
     DEFAULT_HYBRID_RETRIEVAL_CONFIGURATION,
     DEFAULT_RETRIEVAL_CONFIGURATION,
@@ -74,6 +75,8 @@ __all__ = [
     "InvalidQueryEmbeddingError",
     "ProposedAnswer",
     "ProposedClaim",
+    "QaAttempt",
+    "QaAttemptRepository",
     "QueryEmbedding",
     "RankedEvidence",
     "RetrievalConfiguration",

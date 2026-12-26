@@ -1,5 +1,6 @@
 """Exercise HTTP routes, authentication, and request logging through ASGI."""
 
+import asyncio
 import json
 from unittest.mock import AsyncMock, Mock
 from uuid import UUID
@@ -14,7 +15,15 @@ from portfolio_rag.application import (
     AuthorizationError,
     IdentityResolver,
     IdentityVerifier,
+    IndexSpecification,
+    QaAttempt,
+    RetrievalConfiguration,
+    RetrievalResult,
     SigningKeyError,
+)
+from portfolio_rag.application.services import (
+    AnswerMessageService,
+    RecordQaAttemptService,
 )
 from portfolio_rag.composition import create_app
 from portfolio_rag.domain import (
@@ -24,6 +33,75 @@ from portfolio_rag.domain import (
 )
 
 pytestmark = [pytest.mark.anyio, pytest.mark.parametrize("anyio_backend", ["asyncio"])]
+
+
+async def _stall_write(_attempt: QaAttempt) -> None:
+    """Wait for the route's diagnostics deadline to cancel a write.
+
+    Args:
+        _attempt:
+            Attempt passed by the recording service.
+    """
+    await asyncio.Event().wait()
+
+
+@pytest.mark.parametrize("write_times_out", [False, True])
+async def test_failed_attempt_write_preserves_response(
+    write_times_out: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Return the normal answer and record a safe warning when diagnostics fail.
+
+    Args:
+        write_times_out:
+            Whether the writer stalls until its deadline or raises immediately.
+        capsys:
+            Fixture used to read structured API logs.
+    """
+    index = IndexSpecification(
+        corpus_version="a" * 64, chunking_revision="test", embedding_model="fake"
+    )
+    retrieval = Mock(
+        configuration=RetrievalConfiguration(),
+        execute=AsyncMock(return_value=RetrievalResult(index=index, evidence=())),
+    )
+    save = AsyncMock(
+        side_effect=_stall_write if write_times_out else RuntimeError("private content")
+    )
+    app = create_app(
+        settings=ApiSettings(  # type: ignore[call-arg]
+            _env_file=None, authentication_mode="disabled"
+        ),
+        readiness_probe=_ReadinessProbe(True),
+        answer_message_service=AnswerMessageService(retrieval, Mock()),
+        record_qa_attempt_service=RecordQaAttemptService(Mock(save=save)),
+    )
+    app.state.tracer = None
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        response = await client.post(
+            "/v1/messages", json={"message": "private question"}
+        )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "abstained"
+    assert save.await_count == 1
+    assert save.await_args is not None
+    (attempt,) = save.await_args.args
+    assert attempt.correlation_id == response.json()["correlation_id"]
+    assert attempt.trace_id is None
+    assert attempt.execution.abstention_reason == "no_hits"
+    logs = capsys.readouterr().err
+    warning = next(
+        record
+        for record in map(json.loads, logs.splitlines())
+        if record["event"] == "qa_attempt_write_failed"
+    )
+    assert warning["error_code"] == (
+        "qa_write_timeout" if write_times_out else "qa_write_failed"
+    )
+    assert warning["correlation_id"] == attempt.correlation_id
+    assert "private" not in logs
 
 
 class _ReadinessProbe:
