@@ -33,12 +33,8 @@ class SigningKeyError(AuthenticationError):
         self.error_code = error_code
 
 
-class AuthorizationError(Exception):
-    """A verified principal lacks required application access."""
-
-
 class IdentityVerifier(Protocol):
-    """Verify boundary credentials and enforce the configured access group."""
+    """Verify boundary credentials and return the authenticated principal."""
 
     async def verify(
         self, identity_assertion: str, access_token: str
@@ -52,15 +48,13 @@ class IdentityVerifier(Protocol):
                 Signed access token supplied with the assertion.
 
         Returns:
-            Verified external subject and email when the email is verified.
+            Verified external subject, groups, and email when verified.
 
         Raises:
             AuthenticationError:
                 Credentials cannot be verified.
             SigningKeyError:
                 Signing key material could not be fetched or parsed.
-            AuthorizationError:
-                The verified principal lacks application access.
         """
         ...
 

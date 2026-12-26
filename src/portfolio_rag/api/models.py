@@ -1,10 +1,28 @@
-"""HTTP transport models for the message API."""
+"""HTTP transport models for the API."""
 
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from portfolio_rag.application import AnswerMessageResult
+
+
+class CapabilitiesResponse(BaseModel):
+    """Operations available to the current principal.
+
+    Attributes:
+        can_chat:
+            Whether the principal can submit portfolio questions.
+        can_view_diagnostics:
+            Whether the principal can read diagnostics.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    can_chat: bool = Field(description="Whether the principal can submit questions.")
+    can_view_diagnostics: bool = Field(
+        description="Whether the principal can read diagnostics."
+    )
 
 
 class MessageRequest(BaseModel):

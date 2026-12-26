@@ -7,12 +7,13 @@ from uuid import UUID
 
 import httpx
 import pytest
+from fastapi import Depends
 
 from portfolio_rag.api import ApiSettings
+from portfolio_rag.api.dependencies import require_diagnostics_access
 from portfolio_rag.application import (
     AnswerMessageResult,
     AuthenticationError,
-    AuthorizationError,
     IdentityResolver,
     IdentityVerifier,
     IndexSpecification,
@@ -125,6 +126,10 @@ class _ReadinessProbe:
         return self._ready
 
 
+async def _diagnostics_probe() -> None:
+    """Provide an empty response behind the diagnostics dependency in tests."""
+
+
 def _api_client(
     *,
     database_ready: bool = True,
@@ -166,6 +171,12 @@ def _api_client(
         identity_verifier=identity_verifier,
         identity_resolver=identity_resolver,
     )
+    app.add_api_route(
+        "/diagnostics-probe",
+        _diagnostics_probe,
+        status_code=204,
+        dependencies=[Depends(require_diagnostics_access)],
+    )
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=raise_app_exceptions)
     return httpx.AsyncClient(transport=transport, base_url="http://testserver")
 
@@ -178,20 +189,28 @@ class _IdentityVerifier:
             The latest assertion and access token, or None until verification.
     """
 
-    def __init__(self, failure: Exception | None = None) -> None:
+    def __init__(
+        self,
+        failure: Exception | None = None,
+        *,
+        groups: frozenset[str] = frozenset({"reviewers"}),
+    ) -> None:
         """Initialize credential capture and optional failure simulation.
 
         Args:
             failure:
                 Exception to raise on verification, if supplied.
+            groups:
+                Memberships to include on the verified principal.
         """
         self._failure = failure
+        self._groups = groups
         self.credentials: tuple[str, str] | None = None
 
     async def verify(
         self, identity_assertion: str, access_token: str
     ) -> AuthenticatedPrincipal:
-        """Record both credentials and return a fixed reviewer on success.
+        """Record both credentials and return the configured principal.
 
         Args:
             identity_assertion:
@@ -200,7 +219,7 @@ class _IdentityVerifier:
                 Access token to capture alongside the assertion.
 
         Returns:
-            Synthetic authenticated reviewer when no failure is configured.
+            Synthetic authenticated principal when no failure is configured.
 
         Raises:
             Exception:
@@ -212,6 +231,7 @@ class _IdentityVerifier:
         return AuthenticatedPrincipal(
             external_subject="stable-subject",
             email="reviewer@example.com",
+            groups=self._groups,
         )
 
 
@@ -372,6 +392,135 @@ async def test_protected_message_requires_both_credentials() -> None:
     assert response.json()["code"] == "authentication_required"
 
 
+@pytest.mark.parametrize(
+    ("groups", "can_chat", "can_view_diagnostics"),
+    [
+        ({"reviewers"}, True, False),
+        ({"operators"}, False, True),
+        ({"reviewers", "operators"}, True, True),
+        ({"other-group"}, False, False),
+    ],
+)
+async def test_cognito_capabilities_and_route_access(
+    groups: set[str],
+    can_chat: bool,
+    can_view_diagnostics: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Derive route permissions independently from verified group membership.
+
+    Args:
+        groups:
+            Memberships from the verified principal.
+        can_chat:
+            Whether the principal should be able to submit a question.
+        can_view_diagnostics:
+            Whether the principal should be able to read diagnostics.
+        monkeypatch:
+            Fixture used to enable local simulation while in Cognito mode.
+    """
+    monkeypatch.setenv("PORTFOLIO_RAG_API_LOCAL_ROLE", "both")
+    resolver = _IdentityResolver()
+    headers = {
+        "X-Amzn-Oidc-Data": "signed-edge-assertion",
+        "X-Amzn-Oidc-AccessToken": "signed-access-token",
+    }
+    async with _api_client(
+        settings=_authenticated_settings(),
+        identity_verifier=_IdentityVerifier(groups=frozenset(groups)),
+        identity_resolver=resolver,
+    ) as client:
+        missing_credentials = await client.get("/v1/auth/capabilities")
+        capabilities = await client.get("/v1/auth/capabilities", headers=headers)
+        diagnostics = await client.get("/diagnostics-probe", headers=headers)
+        assert resolver.principal is None
+
+        chat = await client.post(
+            "/v1/messages", json={"message": "Hello"}, headers=headers
+        )
+
+    assert missing_credentials.status_code == 401
+    assert missing_credentials.json()["code"] == "authentication_required"
+    assert capabilities.status_code == 200
+    assert capabilities.headers["Cache-Control"] == "no-store"
+    assert capabilities.json() == {
+        "can_chat": can_chat,
+        "can_view_diagnostics": can_view_diagnostics,
+    }
+    assert diagnostics.status_code == (204 if can_view_diagnostics else 403)
+    if not can_view_diagnostics:
+        assert diagnostics.json()["code"] == "access_denied"
+    assert chat.status_code == (200 if can_chat else 403)
+    if not can_chat:
+        assert chat.json()["code"] == "access_denied"
+    assert (resolver.principal is not None) == can_chat
+
+
+@pytest.mark.parametrize(
+    ("role", "can_chat", "can_view_diagnostics"),
+    [
+        (None, True, False),
+        ("reviewer", True, False),
+        ("operator", False, True),
+        ("both", True, True),
+    ],
+)
+async def test_local_capabilities_and_route_access(
+    role: str | None,
+    can_chat: bool,
+    can_view_diagnostics: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercise all local roles and the default without credentials.
+
+    Args:
+        role:
+            Role to configure or None to exercise the default.
+        can_chat:
+            Whether the role should be able to submit a question.
+        can_view_diagnostics:
+            Whether the role should be able to read diagnostics.
+        monkeypatch:
+            Fixture used to isolate the environment-backed role setting.
+    """
+    if role is None:
+        monkeypatch.delenv("PORTFOLIO_RAG_API_LOCAL_ROLE", raising=False)
+    else:
+        monkeypatch.setenv("PORTFOLIO_RAG_API_LOCAL_ROLE", role)
+    settings = ApiSettings(_env_file=None, authentication_mode="disabled")  # type: ignore[call-arg]
+    async with _api_client(settings=settings) as client:
+        capabilities = await client.get("/v1/auth/capabilities")
+        chat = await client.post("/v1/messages", json={"message": "Hello"})
+        diagnostics = await client.get("/diagnostics-probe")
+
+    assert capabilities.status_code == 200
+    assert capabilities.json() == {
+        "can_chat": can_chat,
+        "can_view_diagnostics": can_view_diagnostics,
+    }
+    assert chat.status_code == (200 if can_chat else 403)
+    assert diagnostics.status_code == (204 if can_view_diagnostics else 403)
+
+
+async def test_capabilities_rejects_invalid_credentials() -> None:
+    """Return a safe authentication error for invalid credentials."""
+    async with _api_client(
+        settings=_authenticated_settings(),
+        identity_verifier=_IdentityVerifier(AuthenticationError("synthetic error")),
+        identity_resolver=_IdentityResolver(),
+    ) as client:
+        response = await client.get(
+            "/v1/auth/capabilities",
+            headers={
+                "X-Amzn-Oidc-Data": "invalid-edge-assertion",
+                "X-Amzn-Oidc-AccessToken": "invalid-access-token",
+            },
+        )
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "invalid_authentication"
+
+
 async def test_protected_message_resolves_verified_internal_identity(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -412,16 +561,14 @@ async def test_protected_message_resolves_verified_internal_identity(
 
 
 @pytest.mark.parametrize(
-    ("failure", "expected_status", "log_error_code"),
+    ("failure", "log_error_code"),
     [
-        (AuthenticationError("forged"), 401, "invalid_authentication"),
-        (AuthorizationError("not a reviewer"), 403, "access_denied"),
-        (SigningKeyError("signing_key_fetch_failed"), 401, "signing_key_fetch_failed"),
+        (AuthenticationError("forged"), "invalid_authentication"),
+        (SigningKeyError("signing_key_fetch_failed"), "signing_key_fetch_failed"),
     ],
 )
-async def test_invalid_or_unauthorized_credentials_fail_safely(
+async def test_invalid_credentials_fail_safely(
     failure: Exception,
-    expected_status: int,
     log_error_code: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -430,8 +577,6 @@ async def test_invalid_or_unauthorized_credentials_fail_safely(
     Args:
         failure:
             Verification failure injected by the fake verifier.
-        expected_status:
-            Expected HTTP status.
         log_error_code:
             Expected operational category in the correlated warning.
         capsys:
@@ -453,7 +598,7 @@ async def test_invalid_or_unauthorized_credentials_fail_safely(
             },
         )
 
-    assert response.status_code == expected_status
+    assert response.status_code == 401
     assert verifier.credentials == ("signed-edge-assertion", "signed-access-token")
     assert str(failure) not in response.text
     logs = capsys.readouterr().err

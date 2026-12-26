@@ -12,7 +12,6 @@ from jwt.exceptions import InvalidKeyError, PyJWKError
 
 from portfolio_rag.application import (
     AuthenticationError,
-    AuthorizationError,
     SigningKeyError,
 )
 from portfolio_rag.domain import AuthenticatedPrincipal
@@ -62,10 +61,9 @@ class AlbCognitoIdentityVerifier:
         load_balancer_arn: str,
         user_pool_id: str,
         client_id: str,
-        required_group: str,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        """Configure expected issuers, signers, and authorization group.
+        """Configure expected issuers and signers.
 
         Args:
             region:
@@ -76,14 +74,11 @@ class AlbCognitoIdentityVerifier:
                 Cognito user pool whose access tokens are accepted.
             client_id:
                 Cognito app client used by the ALB authentication action.
-            required_group:
-                Cognito group required for application authorization.
             transport:
                 Optional HTTP transport used by isolated tests.
         """
         self._load_balancer_arn = load_balancer_arn
         self._client_id = client_id
-        self._required_group = required_group
         self._issuer = f"https://cognito-idp.{region}.amazonaws.com/{user_pool_id}"
         self._alb_key_base_url = f"https://public-keys.auth.elb.{region}.amazonaws.com"
         self._transport = transport
@@ -93,7 +88,7 @@ class AlbCognitoIdentityVerifier:
     async def verify(
         self, identity_assertion: str, access_token: str
     ) -> AuthenticatedPrincipal:
-        """Verify both credentials, their shared subject, and group membership.
+        """Verify both credentials and their shared subject.
 
         Args:
             identity_assertion:
@@ -102,15 +97,13 @@ class AlbCognitoIdentityVerifier:
                 Signed Cognito token containing the subject and group claims.
 
         Returns:
-            Verified external subject and email when the email claim is verified.
+            Verified external subject, group claims, and email when verified.
 
         Raises:
             AuthenticationError:
                 If either credential fails cryptographic or semantic validation.
             SigningKeyError:
                 If trusted key material cannot be fetched or parsed.
-            AuthorizationError:
-                If the verified access token lacks the required Cognito group.
         """
         try:
             assertion_header = cast(
@@ -166,8 +159,10 @@ class AlbCognitoIdentityVerifier:
             raise AuthenticationError("The credential subject is invalid.")
 
         groups = access_claims.get("cognito:groups", [])
-        if not isinstance(groups, list) or self._required_group not in groups:
-            raise AuthorizationError("The principal lacks the required group.")
+        if not isinstance(groups, list) or any(
+            not isinstance(group, str) or not group for group in groups
+        ):
+            raise AuthenticationError("The credential group claim is invalid.")
 
         email_value = assertion_claims.get("email")
         email_verified = assertion_claims.get("email_verified")
@@ -179,7 +174,9 @@ class AlbCognitoIdentityVerifier:
         )
         if email is not None and len(email) > 320:
             raise AuthenticationError("The credential email is invalid.")
-        return AuthenticatedPrincipal(external_subject=assertion_subject, email=email)
+        return AuthenticatedPrincipal(
+            external_subject=assertion_subject, email=email, groups=frozenset(groups)
+        )
 
     def _validate_assertion_header(self, header: dict[str, object]) -> None:
         """Reject assertions not signed for this exact application edge.

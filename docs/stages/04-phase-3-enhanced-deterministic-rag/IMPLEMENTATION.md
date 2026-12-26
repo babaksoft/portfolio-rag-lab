@@ -178,3 +178,23 @@ violation rolled back the attempt and preserved the normal response.
 The retention check removed an expired attempt and its hits. Alembic
 upgraded, downgraded and reapplied the revision, and detected no schema drift.
 `./scripts/quality.sh` passed all 126 tests, including integration tests.
+
+## Slice 5 — Authorize operators in the API
+
+The Cognito verifier carries group memberships from the signed access token
+into the request principal. FastAPI requires the configured reviewer group
+for chat and the `operators` group for diagnostics. A principal can hold both
+groups. Chat checks access before resolving the internal identity. The
+task-local `GET /v1/auth/capabilities` reports `can_chat` and
+`can_view_diagnostics` without resolving a stored identity. Missing or
+invalid credentials receive HTTP 401. A verified principal with neither
+group receives two false capability flags. A denied protected operation
+returns HTTP 403.
+
+With authentication disabled, `PORTFOLIO_RAG_API_LOCAL_ROLE` selects
+`reviewer` (the default), `operator`, or `both`. Native runs and Compose
+support the setting. Cognito mode always derives permissions from verified
+credentials.
+
+The diagnostics dependency protects the read routes planned for Slice 6.
+Streamlit navigation will use the capability flags in Slice 7.

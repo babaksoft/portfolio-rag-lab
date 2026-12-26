@@ -16,6 +16,8 @@ from portfolio_rag.application import (
 )
 from portfolio_rag.validation import POSTGRES_IDENTIFIER_PATTERN
 
+OPERATORS_GROUP = "operators"
+
 
 class ApiSettings(BaseSettings):
     """Environment-backed API process settings.
@@ -40,6 +42,8 @@ class ApiSettings(BaseSettings):
             Maximum seconds allowed for database connection attempts.
         authentication_mode:
             Credential verification mode; disabled is only for local development.
+        local_role:
+            Capabilities to simulate when credential verification is disabled.
         aws_region:
             AWS region containing the trusted ALB and Cognito user pool.
         alb_arn:
@@ -49,7 +53,7 @@ class ApiSettings(BaseSettings):
         cognito_client_id:
             Cognito app client used by the ALB authentication action.
         authorized_group:
-            Cognito group required for application access.
+            Cognito group required for chat access.
         cognito_domain:
             Cognito managed-login domain used for sign-out.
         application_url:
@@ -136,6 +140,10 @@ class ApiSettings(BaseSettings):
             "while alb_cognito verifies production edge and access tokens."
         ),
     )
+    local_role: Literal["reviewer", "operator", "both"] = Field(
+        default="reviewer",
+        description="Role to simulate when authentication_mode is disabled.",
+    )
     aws_region: str = Field(
         default="us-east-1",
         min_length=1,
@@ -161,7 +169,7 @@ class ApiSettings(BaseSettings):
         default="reviewers",
         min_length=1,
         max_length=128,
-        description="Exact Cognito group required for protected API operations.",
+        description="Exact Cognito group required for chat.",
     )
     cognito_domain: str | None = Field(
         default=None,
@@ -221,14 +229,14 @@ class ApiSettings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_authentication_configuration(self) -> Self:
-        """Require every trust anchor when production authentication is enabled.
+        """Require every production trust anchor and distinct access groups.
 
         Returns:
             The validated settings instance.
 
         Raises:
             ValueError:
-                ALB authentication is enabled and a required setting is missing.
+                A production trust anchor is missing or the chat group is reserved.
         """
         if self.authentication_mode == "alb_cognito" and any(
             value is None
@@ -244,4 +252,6 @@ class ApiSettings(BaseSettings):
                 "alb_arn, cognito_user_pool_id, and cognito_client_id are required "
                 "for alb_cognito authentication"
             )
+        if self.authorized_group == OPERATORS_GROUP:
+            raise ValueError("The chat group must differ from the diagnostics group.")
         return self

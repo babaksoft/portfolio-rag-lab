@@ -13,6 +13,8 @@ class AuthenticatedPrincipal(BaseModel):
             Stable subject from the configured Cognito user pool.
         email:
             Optional verified profile email supplied by Cognito.
+        groups:
+            Group names from the verified access token or local role configuration.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -26,6 +28,10 @@ class AuthenticatedPrincipal(BaseModel):
         default=None,
         max_length=320,
         description="Verified profile email supplied by Cognito when available.",
+    )
+    groups: frozenset[str] = Field(
+        default_factory=frozenset,
+        description="Verified group memberships for this request.",
     )
 
 

@@ -260,8 +260,9 @@ but they do not make a single task highly available. See
 - The Application Load Balancer establishes the browser session through
   Cognito. The API client propagates the signed ALB assertion and signed Cognito
   access token without persisting or logging either credential. FastAPI verifies
-  both credentials, their matching subject, and `reviewers` group membership as
-  specified by [ADR-0004](docs/adr/0004-verify-alb-and-cognito-credentials-in-api.md).
+  both credentials and their matching subject. FastAPI derives chat and
+  diagnostics permissions from the verified access token's groups.
+  [ADR-0004](docs/adr/0004-verify-alb-and-cognito-credentials-in-api.md)
 
 ## Deferred decisions
 
