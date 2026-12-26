@@ -26,11 +26,16 @@ chat on the selected path before comparing it with the agent. Phase 5 adds
 production routing. Follow the [master plan](../../../PLAN.md#delivery-model)
 for local completion and cloud delivery timing.
 
+After the hybrid comparison, add runtime diagnostics before resuming retrieval
+experiments. Use inspected attempts to identify failures and choose cases for
+controlled comparisons on pinned inputs.
+
 Run `./scripts/quality.sh` and `git diff --check` for every code slice.
 Use fake providers for deterministic integration tests and a migrated local
 PostgreSQL/pgvector database for query and migration checks. Target 200–500
-meaningful changed lines per code slice and split larger work as required by
-the repository guide.
+meaningful changed lines per code slice, including substantive tests. Review
+generated and mechanical changes separately. Split work above roughly 800
+meaningful lines or containing more than one major design decision.
 
 ## Slice 1 — Establish the comparison protocol
 
@@ -96,7 +101,71 @@ ties, an empty lexical result, and isolation between builds in local pgvector.
 Run a paired comparison against vector search and record whether to retain
 hybrid retrieval. Document the ranking rule and any required migration.
 
-## Slice 4 — Compare project-aware metadata filtering
+## Slice 4 — Persist single-turn Q&A attempts
+
+**Outcome** — Preserve the evidence needed to diagnose live answers,
+abstentions, and classified failures.
+
+**Scope and artifacts** — Add an Alembic migration for `qa_attempts` and
+`qa_retrieval_hits`. Reuse the answer execution capture on the live path. Store
+the question, outcome, served answer and citation references when available,
+and the parsed model proposal before citation validation. Record the selected
+index, effective retrieval settings, timings, usage, and correlation and trace
+IDs when available. Snapshot ranked excerpts and their source locations,
+scores, and submission state. Use an application-generated attempt ID and save
+the attempt and hits atomically under a bounded write deadline. Keep content
+in PostgreSQL and use identifiers to correlate it with telemetry. Admission
+and retrieval checkpoints for interrupted requests are deferred.
+
+**Verification and completion** — Verify a cited answer, an abstention, and
+an invalid-citation failure against migrated local PostgreSQL. Confirm the
+rejected proposal is retained, excerpt order and citation references agree,
+and a failed diagnostics write preserves the normal API outcome.
+
+## Slice 5 — Authorize operators in the API
+
+**Outcome** — Give the API an authorization boundary for operator-only reads.
+
+**Scope and artifacts** — Carry verified Cognito groups through the principal
+and enforce group membership in FastAPI. Require `reviewers` for chat and
+`operators` for diagnostics. Expose API-verified capabilities for Streamlit
+navigation. Add a server-side local development setting that can simulate
+either role and defaults to reviewer.
+
+**Verification and completion** — Cover missing and invalid credentials,
+reviewer-only and operator-only principals, and an account in both groups.
+Verify both local roles and confirm the local setting cannot grant access in
+Cognito mode.
+
+## Slice 6 — Serve attempt summaries and details
+
+**Outcome** — Let operators find and inspect persisted attempts through the API.
+
+**Scope and artifacts** — Add operator-only list and detail endpoints. Return
+recent summaries in newest-first order with stable pagination, time and outcome
+filters, and correlation ID lookup. Return the question, parsed proposal, served
+answer, citations, and ranked evidence in the detail response.
+
+**Verification and completion** — Verify paging across equal timestamps,
+filtering, and answered, abstained, and failed attempt details. Confirm that
+reviewers receive `403` on both endpoints, including direct detail requests
+with a known attempt ID.
+
+## Slice 7 — Add Streamlit diagnostics
+
+**Outcome** — Let operators inspect live attempts in the existing Streamlit app.
+
+**Scope and artifacts** — Add a recent-attempt screen and an attempt detail
+screen. Use API-reported capabilities for navigation and the existing API
+client for reads. Show ranked chunks and identify which were sent to generation
+and which were cited. Display the parsed proposal and the served answer when
+available.
+
+**Verification and completion** — In local Compose, submit a question as a
+reviewer and inspect the resulting record as an operator. Verify that reviewer
+navigation offers chat and operator-only accounts can open diagnostics.
+
+## Slice 8 — Compare project-aware metadata filtering
 
 **Outcome** — Determine whether explicit project scope reduces irrelevant
 excerpts while preserving useful evidence for ambiguous and cross-project
@@ -112,11 +181,12 @@ cases and compatibility with existing corpus builds. Compare with the
 best retained configuration from the earlier slices. Record the retain or
 drop decision and document scope rules if retained.
 
-## Slice 5 — Test the strongest remaining evidence-selection hypothesis
+## Slice 9 — Test the strongest remaining evidence-selection hypothesis
 
 **Outcome** — Address one demonstrated failure mode with a bounded candidate.
 
-**Scope and artifacts** — Choose one experiment based on saved cases.
+**Scope and artifacts** — Use saved evaluation cases and inspected runtime
+attempts to choose one experiment.
 Use a bounded text rewrite for vocabulary mismatch, reranking for good
 candidates buried below the generation cutoff, or deduplication for redundant
 excerpts consuming context. Use deterministic rules first. If separate
@@ -128,7 +198,7 @@ effect on evidence sent to generation, citations, latency, and cost within
 the existing request budget. Record the result, rationale, and any retained
 behavior.
 
-## Slice 6 — Evaluate evidence sufficiency before generation
+## Slice 10 — Evaluate evidence sufficiency before generation
 
 **Outcome** — Test whether a bounded sufficiency rule can avoid unsupported
 answers or unnecessary generation calls while preserving answerable cases.
@@ -145,7 +215,7 @@ retrieval. Keep the existing behavior if the check does not earn its cost
 or reduces answerable coverage without a justified tradeoff. Document any
 retained rule.
 
-## Slice 7 — Select and verify the deterministic configuration
+## Slice 11 — Select and verify the deterministic configuration
 
 **Outcome** — Produce the deterministic comparison target for Phase 4.
 
@@ -164,7 +234,7 @@ omitted facts supported by the excerpts it received. Carry forward cases that
 may benefit from decomposition or an adaptive second search as inputs to the
 agent evaluation.
 
-## Slice 8 — Review infrastructure for delivered features
+## Slice 12 — Review infrastructure for delivered features
 
 **Outcome** — Identify what the selected deterministic path needs from the
 existing AWS/Terraform deployment.
@@ -173,17 +243,20 @@ existing AWS/Terraform deployment.
 index requirements, ECS/RDS resources, provider configuration, and telemetry.
 Reuse existing components where possible. Make a best-effort attempt to add
 the minimum supporting Terraform or deployment configuration where a gap
-exists.
+exists. Add the Cognito `operators` group in Terraform and configure smoke-test
+account memberships. Use the existing RDS migration and ECS deployment paths.
 
 **Verification and completion** — Verify applicable changes locally, including
 Terraform formatting and validation if Terraform changes, and use a local
-migration or container smoke check where relevant. Record what was reviewed,
-what changed, and what needs integration or live verification in Phase 5.
-A review with a recorded finding that existing infrastructure is sufficient
-completes the slice.
+migration or container smoke check where relevant. When AWS smoke testing is
+practical, verify that a reviewer can submit a question, an operator can
+inspect the resulting attempt, and the API denies reviewer access to both
+diagnostic endpoints. Record what was reviewed, what changed, and any live
+verification that remains for Phase 5.
 
 ## Stage completion
 
 The original baseline and selected deterministic configuration can be
-reproduced locally, experiment decisions have saved evidence, and the
-infrastructure review has a recorded Phase 5 handoff.
+reproduced locally, experiment decisions have saved evidence, operators can
+inspect live attempts locally, and the infrastructure review has a recorded
+Phase 5 handoff.
